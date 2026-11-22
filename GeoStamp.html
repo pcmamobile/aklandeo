@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GeoStamp — Mobile Geotagged Photo Stamper</title>
+  <title>GeoStamp — Geotagged Photo Stamper</title>
 
   <!-- Leaflet Map CSS -->
   <link
@@ -40,6 +40,7 @@
       color: var(--text);
       line-height: 1.45;
       padding-bottom: 92px;
+      transition: background 0.25s ease, color 0.25s ease;
     }
 
     /* App Shell */
@@ -50,10 +51,12 @@
       background: rgba(15, 23, 42, 0.92);
       backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--border);
-      padding: 12px 16px;
+      padding: 10px 16px;
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
     }
 
     .brand {
@@ -65,15 +68,56 @@
     }
 
     .brand-badge {
-      width: 32px;
-      height: 32px;
+      width: 34px;
+      height: 34px;
       border-radius: 10px;
       background: linear-gradient(135deg, #3b82f6, #06b6d4);
       display: grid;
       place-items: center;
       font-size: 1rem;
+      flex-shrink: 0;
     }
 
+    .header-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .seg-group {
+      display: inline-flex;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 3px;
+    }
+
+    .seg-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .seg-btn.active {
+      background: var(--primary);
+      color: #ffffff;
+    }
+
+    /* Layout Container (Default: Mobile 1-Column) */
     .container {
       max-width: 560px;
       margin: 0 auto;
@@ -83,11 +127,69 @@
       gap: 14px;
     }
 
+    .col-left,
+    .col-right {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    /* Explicit PC View (2-Column Dashboard) */
+    body.view-pc .app-header {
+      padding: 12px 24px;
+    }
+
+    body.view-pc .container {
+      max-width: 1240px;
+      padding: 18px 24px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+      align-items: stretch;
+      gap: 16px;
+    }
+
+    body.view-pc .preview-card {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+
+    body.view-pc .preview-box {
+      flex: 1;
+      min-height: 440px;
+    }
+
+    body.view-pc #previewCanvas {
+      max-height: 68vh;
+    }
+
+    @media (max-width: 720px) {
+      body.view-pc .container {
+        grid-template-columns: minmax(340px, 1.05fr) minmax(320px, 0.95fr);
+        overflow-x: auto;
+        padding: 12px;
+      }
+    }
+
+    /* Explicit Mobile View */
+    body.view-mobile .container {
+      max-width: 560px;
+      display: flex;
+      flex-direction: column;
+    }
+
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
       padding: 14px;
+      transition: background 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+
+    .card.drag-over {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.35);
     }
 
     .card-title {
@@ -129,7 +231,7 @@
       align-items: center;
       justify-content: center;
       gap: 8px;
-      transition: transform 0.08s ease, background 0.15s ease;
+      transition: transform 0.08s ease, background 0.15s ease, box-shadow 0.15s ease;
       min-height: 46px;
     }
 
@@ -310,7 +412,8 @@
 
     input[type="text"],
     input[type="number"],
-    input[type="datetime-local"],
+    input[type="date"],
+    input[type="time"],
     select {
       width: 100%;
       background: var(--bg);
@@ -321,6 +424,7 @@
       font-size: 0.92rem;
       font-family: inherit;
       outline: none;
+      color-scheme: dark;
     }
 
     input:focus,
@@ -345,6 +449,7 @@
       border-radius: 999px;
       font-size: 0.82rem;
       cursor: pointer;
+      user-select: none;
     }
 
     .chip-check input {
@@ -464,9 +569,218 @@
       color: #93c5fd;
       font-weight: 600;
     }
+
+    /* ============================================================
+       BRIGHT PASTEL 3D DESIGN THEME
+       ============================================================ */
+    body.theme-pastel {
+      --bg: #eef4ff;
+      --surface: #ffffff;
+      --surface-2: #f1f5ff;
+      --border: #cbd5f5;
+      --text: #1e293b;
+      --muted: #64748b;
+      --primary: #6366f1;
+      --primary-hover: #4f46e5;
+      --success: #34d399;
+      background: linear-gradient(135deg, #e0f2fe 0%, #fce7f3 48%, #dcfce7 100%);
+      background-attachment: fixed;
+    }
+
+    body.theme-pastel .app-header {
+      background: rgba(255, 255, 255, 0.86);
+      border-bottom: 2px solid #dbeafe;
+      box-shadow: 0 4px 18px rgba(99, 102, 241, 0.08);
+    }
+
+    body.theme-pastel .brand-badge {
+      background: linear-gradient(145deg, #93c5fd, #a5b4fc);
+      box-shadow: 0 3px 0 #6366f1, 0 5px 10px rgba(99, 102, 241, 0.25);
+    }
+
+    body.theme-pastel .seg-group {
+      background: #eef2ff;
+      border: 2px solid #c7d2fe;
+      box-shadow: inset 0 2px 4px rgba(99, 102, 241, 0.12);
+    }
+
+    body.theme-pastel .seg-btn {
+      color: #475569;
+    }
+
+    body.theme-pastel .seg-btn.active {
+      background: linear-gradient(180deg, #818cf8 0%, #6366f1 100%);
+      color: #ffffff;
+      box-shadow: 0 2px 0 #4338ca;
+    }
+
+    /* Tactile 3D Pastel Cards */
+    body.theme-pastel .card {
+      border-radius: 18px;
+      border: 2px solid #dbeafe;
+      box-shadow:
+        0 6px 0 #c7d2fe,
+        0 14px 28px rgba(99, 102, 241, 0.12),
+        inset 0 2px 0 rgba(255, 255, 255, 0.95);
+    }
+
+    body.theme-pastel #uploadCard {
+      background: linear-gradient(180deg, #ffffff 0%, #f0f9ff 100%);
+      border-color: #bae6fd;
+      box-shadow: 0 6px 0 #7dd3fc, 0 14px 26px rgba(56, 189, 248, 0.15);
+    }
+
+    body.theme-pastel #previewCard {
+      background: linear-gradient(180deg, #ffffff 0%, #faf5ff 100%);
+      border-color: #e9d5ff;
+      box-shadow: 0 6px 0 #d8b4fe, 0 14px 26px rgba(168, 85, 247, 0.12);
+    }
+
+    body.theme-pastel .col-right .card:first-child {
+      background: linear-gradient(180deg, #ffffff 0%, #f0fdf4 100%);
+      border-color: #bbf7d0;
+      box-shadow: 0 6px 0 #86efac, 0 14px 26px rgba(34, 197, 94, 0.12);
+    }
+
+    body.theme-pastel .col-right .card:last-child {
+      background: linear-gradient(180deg, #ffffff 0%, #fff7ed 100%);
+      border-color: #fed7aa;
+      box-shadow: 0 6px 0 #fdba74, 0 14px 26px rgba(249, 115, 22, 0.12);
+    }
+
+    /* Tactile 3D Pastel Push-Buttons */
+    body.theme-pastel .btn {
+      background: linear-gradient(180deg, #ffffff 0%, #eef2ff 100%);
+      color: #1e293b;
+      border: 2px solid #c7d2fe;
+      box-shadow: 0 4px 0 #a5b4fc, 0 6px 12px rgba(99, 102, 241, 0.12);
+    }
+
+    body.theme-pastel .btn:hover:not(:disabled) {
+      background: linear-gradient(180deg, #ffffff 0%, #e0e7ff 100%);
+    }
+
+    body.theme-pastel .btn:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #a5b4fc;
+    }
+
+    body.theme-pastel .btn-primary {
+      background: linear-gradient(180deg, #818cf8 0%, #6366f1 100%);
+      border-color: #4f46e5;
+      color: #ffffff;
+      box-shadow: 0 4px 0 #4338ca, 0 6px 14px rgba(99, 102, 241, 0.25);
+    }
+
+    body.theme-pastel .btn-primary:hover:not(:disabled) {
+      background: linear-gradient(180deg, #a5b4fc 0%, #6366f1 100%);
+    }
+
+    body.theme-pastel .btn-primary:active:not(:disabled) {
+      box-shadow: 0 1px 0 #4338ca;
+    }
+
+    body.theme-pastel .btn-success {
+      background: linear-gradient(180deg, #6ee7b7 0%, #34d399 100%);
+      border-color: #10b981;
+      color: #064e3b;
+      box-shadow: 0 4px 0 #059669, 0 6px 14px rgba(16, 185, 129, 0.22);
+    }
+
+    body.theme-pastel .btn-success:hover:not(:disabled) {
+      background: linear-gradient(180deg, #a7f3d0 0%, #34d399 100%);
+    }
+
+    body.theme-pastel .btn-success:active:not(:disabled) {
+      box-shadow: 0 1px 0 #059669;
+    }
+
+    /* Recessed 3D Pastel Inputs */
+    body.theme-pastel input[type="text"],
+    body.theme-pastel input[type="number"],
+    body.theme-pastel input[type="date"],
+    body.theme-pastel input[type="time"],
+    body.theme-pastel select {
+      background: #f8fafc;
+      color: #1e293b;
+      border: 2px solid #cbd5e1;
+      color-scheme: light;
+      box-shadow: inset 0 2px 4px rgba(15, 23, 42, 0.06);
+    }
+
+    body.theme-pastel input:focus,
+    body.theme-pastel select:focus {
+      background: #ffffff;
+      border-color: #818cf8;
+      box-shadow: inset 0 2px 4px rgba(99, 102, 241, 0.08), 0 0 0 3px rgba(129, 140, 248, 0.22);
+    }
+
+    body.theme-pastel .chip-check {
+      background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+      border: 2px solid #cbd5e1;
+      color: #334155;
+      box-shadow: 0 2px 0 #cbd5e1;
+    }
+
+    body.theme-pastel .preview-box {
+      background: linear-gradient(145deg, #f3e8ff 0%, #e0f2fe 100%);
+      border: 2px dashed #c4b5fd;
+      box-shadow: inset 0 3px 10px rgba(99, 102, 241, 0.08);
+    }
+
+    body.theme-pastel .status-pill {
+      background: #e0f2fe;
+      border-color: #bae6fd;
+      color: #0369a1;
+    }
+
+    body.theme-pastel .status-pill.detected {
+      background: #d1fae5;
+      border-color: #6ee7b7;
+      color: #065f46;
+    }
+
+    body.theme-pastel .status-pill.warn {
+      background: #fef3c7;
+      border-color: #fcd34d;
+      color: #92400e;
+    }
+
+    body.theme-pastel #map,
+    body.theme-pastel #bigMap {
+      background: #e0f2fe;
+      border: 2px solid #a7f3d0;
+    }
+
+    body.theme-pastel .map-lock-badge {
+      background: rgba(255, 255, 255, 0.9);
+      color: #1e293b;
+      border-color: #cbd5e1;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
+    }
+
+    body.theme-pastel .bottom-bar {
+      background: rgba(255, 255, 255, 0.9);
+      border-top: 2px solid #dbeafe;
+      box-shadow: 0 -6px 20px rgba(99, 102, 241, 0.1);
+    }
+
+    body.theme-pastel #mapModal {
+      background: linear-gradient(135deg, #e0f2fe 0%, #fce7f3 100%);
+    }
+
+    body.theme-pastel .big-map-footer {
+      background: #ffffff;
+      border: 2px solid #cbd5e1;
+      color: #475569;
+    }
+
+    body.theme-pastel .big-map-coords {
+      color: #4f46e5;
+    }
   </style>
 </head>
-<body>
+<body class="view-mobile theme-original">
 
   <header class="app-header">
     <div class="brand">
@@ -474,173 +788,204 @@
       <div>
         <div>GeoStamp</div>
         <div style="font-size: 0.72rem; font-weight: 500; color: var(--muted);">
-          Mobile Geotag Photo Stamper
+          Geotagged Photo Stamper
         </div>
       </div>
     </div>
-    <button id="btnReset" class="btn btn-sm" type="button" title="Reset">Reset</button>
+
+    <div class="header-controls">
+      <!-- Mobile / PC View Toggle -->
+      <div class="seg-group" role="group" aria-label="Layout View Mode">
+        <button id="btnViewMobile" class="seg-btn" type="button" title="Mobile 1-Column View">📱 Mobile</button>
+        <button id="btnViewPc" class="seg-btn" type="button" title="PC 2-Column View">🖥️ PC</button>
+      </div>
+
+      <!-- Original / Pastel 3D Theme Toggle -->
+      <div class="seg-group" role="group" aria-label="Color Theme">
+        <button id="btnThemeOriginal" class="seg-btn active" type="button" title="Original Dark Theme">🌙 Original</button>
+        <button id="btnThemePastel" class="seg-btn" type="button" title="Bright Pastel 3D Theme">🎨 Pastel 3D</button>
+      </div>
+
+      <button id="btnReset" class="btn btn-sm" type="button" title="Reset">Reset</button>
+    </div>
   </header>
 
   <main class="container">
 
-    <!-- 1. Choose Photo -->
-    <section class="card">
-      <h2 class="card-title">1. Choose or Capture Photo</h2>
-      <div class="btn-row">
-        <label for="photoInput" class="btn btn-primary">
-          🖼️ Choose Photo
-        </label>
-        <label for="cameraInput" class="btn">
-          📷 Take Photo
-        </label>
-      </div>
-      <input id="photoInput" type="file" accept="image/*" />
-      <input id="cameraInput" type="file" accept="image/*" capture="environment" />
-
-      <div id="exifStatus" class="status-pill">
-        <span>ℹ️</span>
-        <span>Upload a photo to auto-detect GPS &amp; date metadata.</span>
-      </div>
-    </section>
-
-    <!-- 2. Output Preview FIRST so user can inspect before downloading -->
-    <section class="card">
-      <h2 class="card-title">
-        <span>2. Output Preview</span>
-        <button id="btnInspect" class="btn btn-sm" type="button" disabled>🔍 Fullscreen</button>
-      </h2>
-
-      <div class="preview-box">
-        <div id="previewPlaceholder" class="preview-placeholder">
-          Your geotagged photo preview will appear here.<br />
-          Check the stamp before downloading!
+    <!-- Left Column (PC View) / Top Cards (Mobile View) -->
+    <div class="col-left">
+      <!-- 1. Choose Photo -->
+      <section id="uploadCard" class="card">
+        <h2 class="card-title">1. Choose or Capture Photo</h2>
+        <div class="btn-row">
+          <label for="photoInput" class="btn btn-primary">
+            🖼️ Choose Photo
+          </label>
+          <label for="cameraInput" class="btn">
+            📷 Take Photo
+          </label>
         </div>
-        <canvas id="previewCanvas"></canvas>
-      </div>
+        <input id="photoInput" type="file" accept="image/*" />
+        <input id="cameraInput" type="file" accept="image/*" capture="environment" />
 
-      <div class="preview-actions">
-        <span id="resolutionInfo">No image loaded</span>
-        <span>Tap image to inspect</span>
-      </div>
-    </section>
-
-    <!-- 3. Location Picker (Auto EXIF / Big Map Editor / Live GPS / Manual) -->
-    <section class="card">
-      <h2 class="card-title">
-        <span>3. Location &amp; Map Picker</span>
-        <span class="card-title-actions">
-          <button id="btnMyGps" class="btn btn-sm" type="button">📡 My GPS</button>
-          <button id="btnEditLocation" class="btn btn-sm btn-primary" type="button">✏️ Edit</button>
-        </span>
-      </h2>
-
-      <div class="search-row">
-        <input id="mapSearchInput" type="text" placeholder="Search place or city (e.g. Makati, Cebu)..." />
-        <button id="btnSearchPlace" class="btn btn-sm btn-primary" type="button">Search</button>
-      </div>
-
-      <div class="map-preview-wrap">
-        <div id="map"></div>
-        <div class="map-lock-badge">🔒 Locked — Tap Edit to change</div>
-      </div>
-
-      <div class="map-hint">
-        <span>Tap "Edit" for Big Map &amp; deep zoom</span>
-        <span id="geocodeStatus"></span>
-      </div>
-
-      <div class="form-grid" style="margin-top: 12px;">
-        <div>
-          <label class="field-label" for="placeName">Location Title (Bold Header)</label>
-          <input id="placeName" type="text" placeholder="e.g. Manila, Metro Manila, Philippines" />
+        <div id="exifStatus" class="status-pill">
+          <span>ℹ️</span>
+          <span>Upload or drag &amp; drop a photo to auto-detect GPS &amp; date metadata.</span>
         </div>
+      </section>
 
-        <div>
-          <label class="field-label" for="addressText">Full Address</label>
-          <input id="addressText" type="text" placeholder="Street, Barangay / District, City, Country" />
-        </div>
+      <!-- 2. Output Preview -->
+      <section id="previewCard" class="card preview-card">
+        <h2 class="card-title">
+          <span>2. Output Preview</span>
+          <button id="btnInspect" class="btn btn-sm" type="button" disabled>🔍 Fullscreen</button>
+        </h2>
 
-        <div class="two-col">
-          <div>
-            <label class="field-label" for="latInput">Latitude</label>
-            <input id="latInput" type="number" step="any" placeholder="14.5995" />
+        <div class="preview-box">
+          <div id="previewPlaceholder" class="preview-placeholder">
+            Your geotagged photo preview will appear here.<br />
+            Check the stamp before downloading!<br />
+            <span style="font-size: 0.78rem; opacity: 0.75;">(Tip: On PC, you can also drag &amp; drop an image here)</span>
           </div>
-          <div>
-            <label class="field-label" for="lngInput">Longitude</label>
-            <input id="lngInput" type="number" step="any" placeholder="120.9842" />
-          </div>
+          <canvas id="previewCanvas"></canvas>
         </div>
 
-        <div class="two-col">
+        <div class="preview-actions">
+          <span id="resolutionInfo">No image loaded</span>
+          <span>Click / tap image to inspect</span>
+        </div>
+      </section>
+    </div>
+
+    <!-- Right Column (PC View) / Bottom Cards (Mobile View) -->
+    <div class="col-right">
+      <!-- 3. Location Picker -->
+      <section class="card">
+        <h2 class="card-title">
+          <span>3. Location &amp; Map Picker</span>
+          <span class="card-title-actions">
+            <button id="btnMyGps" class="btn btn-sm" type="button">📡 My GPS</button>
+            <button id="btnEditLocation" class="btn btn-sm btn-primary" type="button">✏️ Edit</button>
+          </span>
+        </h2>
+
+        <div class="search-row">
+          <input id="mapSearchInput" type="text" placeholder="Search place or city (e.g. Makati, Cebu)..." />
+          <button id="btnSearchPlace" class="btn btn-sm btn-primary" type="button">Search</button>
+        </div>
+
+        <div class="map-preview-wrap">
+          <div id="map"></div>
+          <div class="map-lock-badge">🔒 Locked — Tap Edit to change</div>
+        </div>
+
+        <div class="map-hint">
+          <span>Tap "Edit" for Big Map &amp; deep zoom</span>
+          <span id="geocodeStatus"></span>
+        </div>
+
+        <div class="form-grid" style="margin-top: 12px;">
           <div>
-            <label class="field-label" for="dateTimeInput">Date &amp; Time</label>
-            <input id="dateTimeInput" type="datetime-local" />
+            <label class="field-label" for="placeName">Location Title (Bold Header)</label>
+            <input id="placeName" type="text" placeholder="e.g. Manila, Metro Manila, Philippines" />
           </div>
+
+          <div>
+            <label class="field-label" for="addressText">Full Address</label>
+            <input id="addressText" type="text" placeholder="Street, Barangay / District, City, Country" />
+          </div>
+
+          <div class="two-col">
+            <div>
+              <label class="field-label" for="latInput">Latitude</label>
+              <input id="latInput" type="number" step="any" placeholder="14.5995" />
+            </div>
+            <div>
+              <label class="field-label" for="lngInput">Longitude</label>
+              <input id="lngInput" type="number" step="any" placeholder="120.9842" />
+            </div>
+          </div>
+
+          <div class="two-col">
+            <div>
+              <label class="field-label" for="dateInput">Date</label>
+              <input id="dateInput" type="date" />
+            </div>
+            <div>
+              <label class="field-label" for="timeInput">Time</label>
+              <input id="timeInput" type="time" />
+            </div>
+          </div>
+
           <div>
             <label class="field-label" for="customNote">Note / Label (Optional)</label>
             <input id="customNote" type="text" placeholder="e.g. Field Survey" />
           </div>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <!-- 4. Stamp Appearance -->
-    <section class="card">
-      <h2 class="card-title">4. Stamp Style</h2>
-      <div class="two-col">
-        <div>
-          <label class="field-label" for="stampPosition">Position</label>
-          <select id="stampPosition">
-            <option value="bottom-left">Bottom Left Card</option>
-            <option value="bottom-right">Bottom Right Card</option>
-            <option value="bottom-banner">Bottom Full Banner</option>
-            <option value="top-left">Top Left Card</option>
-            <option value="top-right">Top Right Card</option>
-          </select>
+      <!-- 4. Stamp Appearance -->
+      <section class="card">
+        <h2 class="card-title">4. Stamp Style</h2>
+        <div class="two-col">
+          <div>
+            <label class="field-label" for="stampPosition">Position</label>
+            <select id="stampPosition">
+              <option value="bottom-left">Bottom Left Card</option>
+              <option value="bottom-right">Bottom Right Card</option>
+              <option value="bottom-banner">Bottom Full Banner</option>
+              <option value="top-left">Top Left Card</option>
+              <option value="top-right">Top Right Card</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="stampTheme">Theme</label>
+            <select id="stampTheme">
+              <option value="dark-glass">Dark Glass</option>
+              <option value="light-card">Light Card</option>
+              <option value="minimal-shadow">Transparent / Shadow</option>
+            </select>
+          </div>
         </div>
-        <div>
-          <label class="field-label" for="stampTheme">Theme</label>
-          <select id="stampTheme">
-            <option value="dark-glass">Dark Glass</option>
-            <option value="light-card">Light Card</option>
-            <option value="minimal-shadow">Transparent / Shadow</option>
-          </select>
-        </div>
-      </div>
 
-      <div class="two-col" style="margin-top: 10px;">
-        <div>
-          <label class="field-label" for="stampScale">Text Size</label>
-          <select id="stampScale">
-            <option value="0.85">Small</option>
-            <option value="1" selected>Medium (Default)</option>
-            <option value="1.2">Large</option>
-          </select>
+        <div class="two-col" style="margin-top: 10px;">
+          <div>
+            <label class="field-label" for="stampScale">Text Size</label>
+            <select id="stampScale">
+              <option value="0.85">Small</option>
+              <option value="1" selected>Medium (Default)</option>
+              <option value="1.2">Large</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="coordFormat">Coordinate Format</label>
+            <select id="coordFormat">
+              <option value="decimal">Decimal (14.5995° N)</option>
+              <option value="dms">DMS (14°35'58" N)</option>
+            </select>
+          </div>
         </div>
-        <div>
-          <label class="field-label" for="coordFormat">Coordinate Format</label>
-          <select id="coordFormat">
-            <option value="decimal">Decimal (14.5995° N)</option>
-            <option value="dms">DMS (14°35'58" N)</option>
-          </select>
-        </div>
-      </div>
 
-      <div class="toggle-row" style="margin-top: 12px;">
-        <label class="chip-check">
-          <input id="showCoords" type="checkbox" checked />
-          Show GPS Coords
-        </label>
-        <label class="chip-check">
-          <input id="showDate" type="checkbox" checked />
-          Show Date &amp; Time
-        </label>
-        <label class="chip-check">
-          <input id="showIcon" type="checkbox" checked />
-          Show Pin Badge
-        </label>
-      </div>
-    </section>
+        <div class="toggle-row" style="margin-top: 12px;">
+          <label class="chip-check">
+            <input id="showCoords" type="checkbox" checked />
+            Show GPS Coords
+          </label>
+          <label class="chip-check">
+            <input id="showDate" type="checkbox" checked />
+            Show Date
+          </label>
+          <label class="chip-check">
+            <input id="showTime" type="checkbox" checked />
+            Show Time
+          </label>
+          <label class="chip-check">
+            <input id="showIcon" type="checkbox" checked />
+            Show Pin Badge
+          </label>
+        </div>
+      </section>
+    </div>
 
   </main>
 
@@ -659,7 +1004,7 @@
   <!-- Fullscreen Preview Modal -->
   <div id="inspectModal" class="modal" role="dialog" aria-modal="true">
     <div class="modal-header">
-      <strong style="font-size: 0.95rem;">Inspect Output Before Download</strong>
+      <strong style="font-size: 0.95rem; color: #f8fafc;">Inspect Output Before Download</strong>
       <button id="btnCloseModal" class="btn btn-sm" type="button">✕ Close</button>
     </div>
     <div class="modal-body">
@@ -700,7 +1045,15 @@
 
   <script>
     (function () {
+      // Header View & Theme Controls
+      const btnViewMobile = document.getElementById('btnViewMobile');
+      const btnViewPc = document.getElementById('btnViewPc');
+      const btnThemeOriginal = document.getElementById('btnThemeOriginal');
+      const btnThemePastel = document.getElementById('btnThemePastel');
+
       // Elements
+      const uploadCard = document.getElementById('uploadCard');
+      const previewCard = document.getElementById('previewCard');
       const photoInput = document.getElementById('photoInput');
       const cameraInput = document.getElementById('cameraInput');
       const exifStatus = document.getElementById('exifStatus');
@@ -728,7 +1081,8 @@
       const addressTextInput = document.getElementById('addressText');
       const latInput = document.getElementById('latInput');
       const lngInput = document.getElementById('lngInput');
-      const dateTimeInput = document.getElementById('dateTimeInput');
+      const dateInput = document.getElementById('dateInput');
+      const timeInput = document.getElementById('timeInput');
       const customNoteInput = document.getElementById('customNote');
 
       const stampPositionSelect = document.getElementById('stampPosition');
@@ -737,6 +1091,7 @@
       const coordFormatSelect = document.getElementById('coordFormat');
       const showCoordsCheck = document.getElementById('showCoords');
       const showDateCheck = document.getElementById('showDate');
+      const showTimeCheck = document.getElementById('showTime');
       const showIconCheck = document.getElementById('showIcon');
 
       const btnInspect = document.getElementById('btnInspect');
@@ -754,13 +1109,25 @@
       let currentObjectUrl = null;
       let originalFileName = 'photo';
 
-      // Initialize Date/Time to Now
-      function toLocalDatetimeValue(date) {
+      // Separate Date & Time initializers
+      function toLocalDateValue(date) {
         const d = date instanceof Date && !isNaN(date) ? date : new Date();
         const pad = (n) => String(n).padStart(2, '0');
-        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
       }
-      dateTimeInput.value = toLocalDatetimeValue(new Date());
+
+      function toLocalTimeValue(date) {
+        const d = date instanceof Date && !isNaN(date) ? date : new Date();
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      }
+
+      function setDateAndTimeInputs(date) {
+        dateInput.value = toLocalDateValue(date);
+        timeInput.value = toLocalTimeValue(date);
+      }
+
+      setDateAndTimeInputs(new Date());
 
       // Check Web Share capability for mobile
       if (navigator.share && navigator.canShare) {
@@ -784,6 +1151,49 @@
         'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
         { maxZoom: 22, maxNativeZoom: 18 }
       ).addTo(map);
+
+      window.addEventListener('resize', () => {
+        map.invalidateSize();
+      });
+
+      // View Mode Switcher (Mobile vs PC)
+      function applyViewMode(mode, save = true) {
+        document.body.classList.remove('view-mobile', 'view-pc');
+        document.body.classList.add(mode === 'pc' ? 'view-pc' : 'view-mobile');
+        btnViewMobile.classList.toggle('active', mode !== 'pc');
+        btnViewPc.classList.toggle('active', mode === 'pc');
+        if (save) {
+          try { localStorage.setItem('geostamp_view_mode', mode); } catch {}
+        }
+        setTimeout(() => map.invalidateSize(), 80);
+      }
+
+      // Theme Switcher (Original Dark vs Pastel 3D)
+      function applyTheme(theme, save = true) {
+        document.body.classList.remove('theme-original', 'theme-pastel');
+        document.body.classList.add(theme === 'pastel' ? 'theme-pastel' : 'theme-original');
+        btnThemeOriginal.classList.toggle('active', theme !== 'pastel');
+        btnThemePastel.classList.toggle('active', theme === 'pastel');
+        if (save) {
+          try { localStorage.setItem('geostamp_ui_theme', theme); } catch {}
+        }
+      }
+
+      // Restore saved preferences or auto-detect screen size
+      let savedView = null;
+      let savedTheme = null;
+      try {
+        savedView = localStorage.getItem('geostamp_view_mode');
+        savedTheme = localStorage.getItem('geostamp_ui_theme');
+      } catch {}
+
+      applyViewMode(savedView || (window.innerWidth >= 900 ? 'pc' : 'mobile'), false);
+      applyTheme(savedTheme || 'original', false);
+
+      btnViewMobile.addEventListener('click', () => applyViewMode('mobile'));
+      btnViewPc.addEventListener('click', () => applyViewMode('pc'));
+      btnThemeOriginal.addEventListener('click', () => applyTheme('original'));
+      btnThemePastel.addEventListener('click', () => applyTheme('pastel'));
 
       let marker = null;
 
@@ -894,7 +1304,6 @@
 
         mapModal.classList.add('open');
 
-        // Ensure Leaflet renders properly once fullscreen modal is visible
         setTimeout(() => {
           bigMap.invalidateSize();
           if (hasCoords) {
@@ -1101,7 +1510,7 @@
             if (rawDate) {
               const parsed = rawDate instanceof Date ? rawDate : new Date(rawDate);
               if (!isNaN(parsed)) {
-                dateTimeInput.value = toLocalDatetimeValue(parsed);
+                setDateAndTimeInputs(parsed);
               }
             }
           }
@@ -1120,6 +1529,25 @@
 
       photoInput.addEventListener('change', (e) => handlePhotoFile(e.target.files[0]));
       cameraInput.addEventListener('change', (e) => handlePhotoFile(e.target.files[0]));
+
+      // PC Drag & Drop Support
+      [uploadCard, previewCard].forEach((dropZone) => {
+        dropZone.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          dropZone.classList.add('drag-over');
+        });
+        dropZone.addEventListener('dragleave', () => {
+          dropZone.classList.remove('drag-over');
+        });
+        dropZone.addEventListener('drop', (e) => {
+          e.preventDefault();
+          dropZone.classList.remove('drag-over');
+          const file = e.dataTransfer?.files?.[0];
+          if (file && file.type.startsWith('image/')) {
+            handlePhotoFile(file);
+          }
+        });
+      });
 
       // Coordinate Formatting Helpers
       function toDMS(deg, isLat) {
@@ -1144,17 +1572,34 @@
         return `Lat ${Math.abs(lat).toFixed(6)}° ${latDir}  •  Lon ${Math.abs(lng).toFixed(6)}° ${lngDir}`;
       }
 
-      function formatDisplayDate(val) {
-        if (!val) return '';
-        const d = new Date(val);
-        if (isNaN(d)) return val;
-        return d.toLocaleString(undefined, {
-          year: 'numeric',
-          month: 'short',
-          day: '2-digit',
-          hour: '2-digit',
-          minute: '2-digit'
-        });
+      // Separate Date and Time formatter
+      function formatDisplayDateTime(dateVal, timeVal, includeDate, includeTime) {
+        const parts = [];
+
+        if (includeDate && dateVal) {
+          const [y, m, d] = dateVal.split('-').map(Number);
+          if (y && m && d) {
+            const localDate = new Date(y, m - 1, d);
+            parts.push(localDate.toLocaleDateString(undefined, {
+              year: 'numeric',
+              month: 'short',
+              day: '2-digit'
+            }));
+          }
+        }
+
+        if (includeTime && timeVal) {
+          const [hh, mm] = timeVal.split(':').map(Number);
+          if (!isNaN(hh) && !isNaN(mm)) {
+            const localTime = new Date(2000, 0, 1, hh, mm);
+            parts.push(localTime.toLocaleTimeString(undefined, {
+              hour: '2-digit',
+              minute: '2-digit'
+            }));
+          }
+        }
+
+        return parts.join(', ');
       }
 
       function wrapTextLines(context, text, maxWidth) {
@@ -1241,7 +1686,12 @@
         const title = placeNameInput.value.trim() || 'Geotagged Photo';
         const address = addressTextInput.value.trim();
         const coordsText = showCoordsCheck.checked ? formatCoords(latInput.value, lngInput.value) : '';
-        const dateText = showDateCheck.checked ? formatDisplayDate(dateTimeInput.value) : '';
+        const dateTimeText = formatDisplayDateTime(
+          dateInput.value,
+          timeInput.value,
+          showDateCheck.checked,
+          showTimeCheck.checked
+        );
         const noteText = customNoteInput.value.trim();
 
         const position = stampPositionSelect.value;
@@ -1279,7 +1729,7 @@
         const coordsLines = coordsText ? wrapTextLines(ctx, coordsText, textMaxWidth) : [];
 
         ctx.font = bodyFont;
-        const dateLines = dateText ? wrapTextLines(ctx, `🕒 ${dateText}`, textMaxWidth) : [];
+        const dateLines = dateTimeText ? wrapTextLines(ctx, `🕒 ${dateTimeText}`, textMaxWidth) : [];
 
         const lineBlocks = [
           { lines: titleLines, font: titleFont, lineH: unit * 1.32, kind: 'title' },
@@ -1382,9 +1832,9 @@
 
       // Live Re-render on any input change
       [
-        placeNameInput, addressTextInput, dateTimeInput, customNoteInput,
+        placeNameInput, addressTextInput, dateInput, timeInput, customNoteInput,
         stampPositionSelect, stampThemeSelect, stampScaleSelect, coordFormatSelect,
-        showCoordsCheck, showDateCheck, showIconCheck
+        showCoordsCheck, showDateCheck, showTimeCheck, showIconCheck
       ].forEach((el) => {
         el.addEventListener('input', renderStamp);
         el.addEventListener('change', renderStamp);
@@ -1470,13 +1920,13 @@
         latInput.value = '';
         lngInput.value = '';
         customNoteInput.value = '';
-        dateTimeInput.value = toLocalDatetimeValue(new Date());
+        setDateAndTimeInputs(new Date());
         geocodeStatus.textContent = '';
         if (marker) {
           map.removeLayer(marker);
           marker = null;
         }
-        setExifStatus('', 'Upload a photo to auto-detect GPS & date metadata.');
+        setExifStatus('', 'Upload or drag & drop a photo to auto-detect GPS & date metadata.');
       });
     })();
   </script>
