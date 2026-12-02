@@ -352,6 +352,235 @@
         </div>
     </div>
 
+<!-- NEW / EDIT CONTRACT MODAL -->
+    <div id="contractModal" class="fixed inset-0 z-[300] hidden flex items-center justify-center bg-slate-900/70 backdrop-blur-sm transition-opacity duration-300">
+        <div class="bg-white rounded-2xl w-full max-w-4xl shadow-2xl border-t-8 border-[#5b9bd5] flex flex-col max-h-[90vh] overflow-hidden m-4 relative">
+            
+            <!-- Modal Header -->
+            <div class="px-6 py-4 bg-gradient-to-r from-[#e4effc] to-[#c9dff7] border-b border-[#a5c7f0] flex justify-between items-center shrink-0">
+                <div class="flex items-center gap-3">
+                    <div class="w-12 h-12 bg-gradient-to-br from-[#5b9bd5] to-[#1f4e79] rounded-lg flex items-center justify-center shadow text-white">
+                        <i class="fa-solid fa-file-contract text-2xl"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-2xl font-black text-[#1f4e79] uppercase tracking-wide leading-none">Contract Manager</h2>
+                        <p class="text-xs font-bold text-[#2f5597] mt-1">Add a new contract or edit an existing PDO record</p>
+                    </div>
+                </div>
+                <button onclick="closeContractModal()" class="text-rose-500 hover:text-white bg-white hover:bg-rose-600 rounded-lg p-2 transition-colors border border-rose-200 shadow-sm">
+                    <i class="fa-solid fa-xmark text-xl w-6 h-6 flex items-center justify-center"></i>
+                </button>
+            </div>
+
+            <!-- Modal Tabs -->
+            <div class="excel-tab-container px-6 pt-3 shrink-0">
+                <button id="cm-tab-btn-add" onclick="switchContractModalTab('ADD')" class="excel-tab active">
+                    <i class="fa-solid fa-plus-circle mr-1.5"></i> New Contract
+                </button>
+                <button id="cm-tab-btn-edit" onclick="switchContractModalTab('EDIT')" class="excel-tab">
+                    <i class="fa-solid fa-pen-to-square mr-1.5"></i> Update / Edit Contract
+                </button>
+            </div>
+
+            <!-- Modal Body -->
+            <div class="p-6 bg-[#edf4fc] flex-1 overflow-y-auto custom-scrollbar">
+
+                <!-- TAB 1: NEW CONTRACT -->
+                <div id="cm-panel-add" class="space-y-4">
+                    <div id="nc_warning" class="hidden p-4 rounded-xl bg-rose-100 border-2 border-rose-500 text-rose-800 font-black text-sm flex items-start gap-3 shadow">
+                        <i class="fa-solid fa-triangle-exclamation text-xl text-rose-600 mt-0.5"></i>
+                        <div id="nc_warning_text"></div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 bg-white p-5 rounded-xl border-2 border-[#a5c7f0] shadow-inner">
+                        <div class="md:col-span-2">
+                            <label class="block text-xs font-black uppercase text-[#1f4e79] mb-1">1. Contract ID <span class="text-rose-600">*</span></label>
+                            <input type="text" id="nc_cid" placeholder="Enter Contract ID (e.g. 25ID0001)" class="excel-input uppercase">
+                        </div>
+
+                        <div class="md:col-span-2">
+                            <label class="block text-xs font-black uppercase text-[#1f4e79] mb-1">2. Project Name</label>
+                            <textarea id="nc_name" rows="2" placeholder="Enter Project Name" class="excel-input resize-y" oninput="autoExpand(this)"></textarea>
+                        </div>
+
+                        <div class="md:col-span-2">
+                            <label class="block text-xs font-black uppercase text-[#1f4e79] mb-1">3. Location</label>
+                            <textarea id="nc_location" rows="2" placeholder="Enter Location" class="excel-input resize-y" oninput="autoExpand(this)"></textarea>
+                        </div>
+
+                        <div class="md:col-span-2">
+                            <label class="block text-xs font-black uppercase text-[#1f4e79] mb-1">4. Contractor (Select from Dropdown)</label>
+                            <div class="excel-input-wrapper">
+                                <input type="text" id="nc_contractor" placeholder="Search & select existing contractor..." class="excel-input pr-10"
+                                       onfocus="showModalDropdown('nc_contractor_list', 'contractors', 'nc_contractor')"
+                                       oninput="filterModalDropdown('nc_contractor', 'nc_contractor_list', 'contractors')"
+                                       onblur="hideModalDropdownDelayed('nc_contractor_list', 'nc_contractor', 'contractors', true)">
+                                <div class="cursor-pointer" onclick="toggleModalDropdown('nc_contractor_list', 'contractors', 'nc_contractor')">
+                                    <i class="fa-solid fa-circle-chevron-down text-[#ff9d5c] text-[18px] absolute right-4 top-1/2 transform -translate-y-1/2 pointer-events-none drop-shadow-md"></i>
+                                </div>
+                                <div id="nc_contractor_list" class="hidden custom-combo-list custom-scrollbar"></div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-black uppercase text-[#1f4e79] mb-1">5. ABC</label>
+                            <input type="text" id="nc_abc" placeholder="0.00" class="excel-input text-right" onchange="this.value = toCurrencyFormat(this.value)">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-black uppercase text-[#1f4e79] mb-1">6. Contract Cost</label>
+                            <input type="text" id="nc_cost" placeholder="0.00" class="excel-input text-right" onchange="this.value = toCurrencyFormat(this.value)">
+                        </div>
+
+                        <div class="md:col-span-2">
+                            <label class="block text-xs font-black uppercase text-[#1f4e79] mb-1">7. Fund</label>
+                            <div class="excel-input-wrapper">
+                                <input type="text" id="nc_fund" placeholder="Select or type Fund..." class="excel-input pr-10"
+                                       onfocus="showModalDropdown('nc_fund_list', 'funds', 'nc_fund')"
+                                       oninput="filterModalDropdown('nc_fund', 'nc_fund_list', 'funds')"
+                                       onblur="hideModalDropdownDelayed('nc_fund_list', 'nc_fund', 'funds', false)">
+                                <div class="cursor-pointer" onclick="toggleModalDropdown('nc_fund_list', 'funds', 'nc_fund')">
+                                    <i class="fa-solid fa-circle-chevron-down text-[#ff9d5c] text-[18px] absolute right-4 top-1/2 transform -translate-y-1/2 pointer-events-none drop-shadow-md"></i>
+                                </div>
+                                <div id="nc_fund_list" class="hidden custom-combo-list custom-scrollbar"></div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-black uppercase text-[#1f4e79] mb-1">8. NTP</label>
+                            <div class="relative">
+                                <input type="text" id="nc_ntp" placeholder="Select Date" class="excel-input modal-date-input w-full" style="max-width: 100%;">
+                                <i class="fa-solid fa-calendar-days text-[#00b050] text-[18px] absolute right-4 top-1/2 transform -translate-y-1/2 pointer-events-none drop-shadow-md"></i>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-black uppercase text-[#1f4e79] mb-1">9. Expiry Date</label>
+                            <div class="relative">
+                                <input type="text" id="nc_expiry" placeholder="Select Date" class="excel-input modal-date-input w-full" style="max-width: 100%;">
+                                <i class="fa-solid fa-calendar-days text-[#00b050] text-[18px] absolute right-4 top-1/2 transform -translate-y-1/2 pointer-events-none drop-shadow-md"></i>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-end gap-3 pt-2">
+                        <button onclick="clearNewContractForm()" class="px-5 py-2.5 bg-white border-2 border-slate-300 rounded-xl font-black text-slate-600 hover:bg-slate-100 text-sm uppercase">Clear</button>
+                        <button id="btnSubmitNewContract" onclick="submitNewContract()" class="btn-vo px-8 py-2.5 text-sm flex items-center gap-2">
+                            <i class="fa-solid fa-plus"></i> Add Contract
+                        </button>
+                    </div>
+                </div>
+
+                <!-- TAB 2: EDIT / UPDATE CONTRACT -->
+                <div id="cm-panel-edit" class="hidden space-y-4">
+                    <!-- Search Existing Contract -->
+                    <div class="bg-white p-4 rounded-xl border-2 border-[#ffc000] shadow">
+                        <label class="block text-xs font-black uppercase text-[#833c0c] mb-2">Search Existing Contract ID</label>
+                        <div class="flex gap-3">
+                            <div class="excel-input-wrapper flex-1">
+                                <input type="text" id="ec_search" placeholder="Type Contract ID or Project Name..." class="excel-input pr-10"
+                                       onfocus="showEditSearchDropdown()"
+                                       oninput="filterEditSearchDropdown()"
+                                       onkeydown="if(event.key==='Enter') searchContractForEdit()">
+                                <i class="fa-solid fa-magnifying-glass text-[#5b9bd5] text-[16px] absolute right-4 top-1/2 transform -translate-y-1/2 pointer-events-none"></i>
+                                <div id="ec_search_list" class="hidden custom-combo-list custom-scrollbar"></div>
+                            </div>
+                            <button onclick="searchContractForEdit()" class="btn-wso px-6 py-2 text-sm shrink-0">
+                                <i class="fa-solid fa-search mr-1"></i> Load
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Edit Form (Hidden until a contract is loaded) -->
+                    <div id="ec_form_container" class="hidden space-y-4">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 bg-white p-5 rounded-xl border-2 border-[#a5c7f0] shadow-inner">
+                            <div class="md:col-span-2">
+                                <label class="block text-xs font-black uppercase text-[#1f4e79] mb-1">1. Contract ID (Locked / Read-Only)</label>
+                                <input type="text" id="ec_cid" readonly class="excel-input bg-slate-200 border-slate-300 text-slate-600 cursor-not-allowed" style="background: #e2e8f0;">
+                            </div>
+
+                            <div class="md:col-span-2">
+                                <label class="block text-xs font-black uppercase text-[#1f4e79] mb-1">2. Project Name</label>
+                                <textarea id="ec_name" rows="2" class="excel-input resize-y" oninput="autoExpand(this)"></textarea>
+                            </div>
+
+                            <div class="md:col-span-2">
+                                <label class="block text-xs font-black uppercase text-[#1f4e79] mb-1">3. Location</label>
+                                <textarea id="ec_location" rows="2" class="excel-input resize-y" oninput="autoExpand(this)"></textarea>
+                            </div>
+
+                            <div class="md:col-span-2">
+                                <label class="block text-xs font-black uppercase text-[#1f4e79] mb-1">4. Contractor (Select from Dropdown)</label>
+                                <div class="excel-input-wrapper">
+                                    <input type="text" id="ec_contractor" placeholder="Search & select existing contractor..." class="excel-input pr-10"
+                                           onfocus="showModalDropdown('ec_contractor_list', 'contractors', 'ec_contractor')"
+                                           oninput="filterModalDropdown('ec_contractor', 'ec_contractor_list', 'contractors')"
+                                           onblur="hideModalDropdownDelayed('ec_contractor_list', 'ec_contractor', 'contractors', true)">
+                                    <div class="cursor-pointer" onclick="toggleModalDropdown('ec_contractor_list', 'contractors', 'ec_contractor')">
+                                        <i class="fa-solid fa-circle-chevron-down text-[#ff9d5c] text-[18px] absolute right-4 top-1/2 transform -translate-y-1/2 pointer-events-none drop-shadow-md"></i>
+                                    </div>
+                                    <div id="ec_contractor_list" class="hidden custom-combo-list custom-scrollbar"></div>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-black uppercase text-[#1f4e79] mb-1">5. ABC</label>
+                                <input type="text" id="ec_abc" class="excel-input text-right" onchange="this.value = toCurrencyFormat(this.value)">
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-black uppercase text-[#1f4e79] mb-1">6. Contract Cost</label>
+                                <input type="text" id="ec_cost" class="excel-input text-right" onchange="this.value = toCurrencyFormat(this.value)">
+                            </div>
+
+                            <div class="md:col-span-2">
+                                <label class="block text-xs font-black uppercase text-[#1f4e79] mb-1">7. Fund</label>
+                                <div class="excel-input-wrapper">
+                                    <input type="text" id="ec_fund" placeholder="Select or type Fund..." class="excel-input pr-10"
+                                           onfocus="showModalDropdown('ec_fund_list', 'funds', 'ec_fund')"
+                                           oninput="filterModalDropdown('ec_fund', 'ec_fund_list', 'funds')"
+                                           onblur="hideModalDropdownDelayed('ec_fund_list', 'ec_fund', 'funds', false)">
+                                    <div class="cursor-pointer" onclick="toggleModalDropdown('ec_fund_list', 'funds', 'ec_fund')">
+                                        <i class="fa-solid fa-circle-chevron-down text-[#ff9d5c] text-[18px] absolute right-4 top-1/2 transform -translate-y-1/2 pointer-events-none drop-shadow-md"></i>
+                                    </div>
+                                    <div id="ec_fund_list" class="hidden custom-combo-list custom-scrollbar"></div>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-black uppercase text-[#1f4e79] mb-1">8. NTP</label>
+                                <div class="relative">
+                                    <input type="text" id="ec_ntp" placeholder="Select Date" class="excel-input modal-date-input w-full" style="max-width: 100%;">
+                                    <i class="fa-solid fa-calendar-days text-[#00b050] text-[18px] absolute right-4 top-1/2 transform -translate-y-1/2 pointer-events-none drop-shadow-md"></i>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-black uppercase text-[#1f4e79] mb-1">9. Expiry Date</label>
+                                <div class="relative">
+                                    <input type="text" id="ec_expiry" placeholder="Select Date" class="excel-input modal-date-input w-full" style="max-width: 100%;">
+                                    <i class="fa-solid fa-calendar-days text-[#00b050] text-[18px] absolute right-4 top-1/2 transform -translate-y-1/2 pointer-events-none drop-shadow-md"></i>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex justify-end gap-3 pt-2">
+                            <button id="btnSubmitEditContract" onclick="submitEditContract()" class="btn-wso px-8 py-2.5 text-sm flex items-center gap-2">
+                                <i class="fa-solid fa-floppy-disk"></i> Save Changes
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="ec_empty_hint" class="p-10 text-center text-slate-500 font-black uppercase text-sm bg-white/70 rounded-xl border border-dashed border-slate-300">
+                        <i class="fa-solid fa-magnifying-glass text-3xl text-[#5b9bd5] mb-2 block"></i>
+                        Search and select a Contract ID above to edit its PDO details
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
     <!-- MAIN DASHBOARD WRAPPER -->
     <div id="appWrapper" class="flex flex-col flex-1 w-full h-full relative">
         
@@ -384,8 +613,11 @@
                     </div>
                 </div>
 
-                <!-- User Profile & Global History -->
-                <div class="flex items-center gap-5 shrink-0">
+                <!-- User Profile, New Contract & Global History -->
+                <div class="flex items-center gap-3 shrink-0">
+                    <button onclick="openContractModal('ADD')" class="bg-gradient-to-b from-[#5b9bd5] to-[#2f5597] hover:brightness-110 text-white font-black text-sm px-5 py-2.5 rounded-xl shadow-md transition-all uppercase tracking-wider flex items-center gap-2 transform hover:-translate-y-0.5 active:translate-y-0 border-2 border-[#1f4e79]">
+                        <i class="fa-solid fa-file-circle-plus"></i> New Contract
+                    </button>
                     <button onclick="openHistoryModal()" class="bg-gradient-to-b from-[#ffeb9c] to-[#ffc000] hover:brightness-105 text-[#833c0c] font-black text-sm px-5 py-2.5 rounded-xl shadow-md transition-all uppercase tracking-wider flex items-center gap-2 transform hover:-translate-y-0.5 active:translate-y-0 border-2 border-[#ed7d31]">
                         <i class="fa-solid fa-clock-rotate-left"></i> Global History
                     </button>
@@ -588,7 +820,7 @@
         // GLOBAL STATE
         let serverData = null;
         let pdoRecords = [];
-        window.dropdownLists = { contractors: [], pe: [], pi: [], re: [], qe: [], me: [], lo: [] };
+        window.dropdownLists = { contractors: [], funds: [], pe: [], pi: [], re: [], qe: [], me: [], lo: [] };
         let filters = { years: [] };
         let currentPage = 1;
         const itemsPerPage = 50;
@@ -755,6 +987,7 @@
                 if(fundIdx >= 0 && r.values[fundIdx]) fs.add(String(r.values[fundIdx]).trim());
             });
             window.dropdownLists.contractors = Array.from(cs).sort();
+            window.dropdownLists.funds = Array.from(fs).sort();
             document.getElementById('dl_fund').innerHTML = Array.from(fs).map(v=>`<option value="${v}">`).join('');
         }
 
@@ -2503,6 +2736,594 @@
                 });
             } finally {
                 isAutoSaving = false;
+            }
+        }
+
+        // ==========================================
+        // NEW / EDIT CONTRACT MODAL LOGIC
+        // ==========================================
+        const CONTRACT_TARGET_SHEETS = [
+            "PDO", "DATE", "PCMA", "BILLING", "VO",
+            "WSO/WRO/CTE", "APP", "UPLOAD", "GEOTAGGING", "SWA"
+        ];
+
+        const PDO_FORM_FIELDS = [
+            { idSuffix: 'cid',        header: 'CONTRACT ID',   type: 'text' },
+            { idSuffix: 'name',       header: 'PROJECT NAME',  type: 'text' },
+            { idSuffix: 'location',   header: 'LOCATION',      type: 'text' },
+            { idSuffix: 'contractor', header: 'CONTRACTOR',    type: 'text' },
+            { idSuffix: 'abc',        header: 'ABC',           type: 'currency' },
+            { idSuffix: 'cost',       header: 'CONTRACT COST', type: 'currency' },
+            { idSuffix: 'fund',       header: 'FUND',          type: 'text' },
+            { idSuffix: 'ntp',        header: 'NTP',           type: 'date' },
+            { idSuffix: 'expiry',     header: 'EXPIRY DATE',   type: 'date' }
+        ];
+
+        let modalDatePickersInit = false;
+
+        function initModalDatePickers() {
+            if (modalDatePickersInit) return;
+            flatpickr(document.querySelectorAll('#contractModal .modal-date-input'), {
+                dateFormat: "F d, Y",
+                allowInput: true
+            });
+            modalDatePickersInit = true;
+        }
+
+        function openContractModal(defaultTab = 'ADD') {
+            if (!serverData || !serverData.PDO) {
+                showToast("Data is still loading. Please wait a moment.", "error");
+                return;
+            }
+            initModalDatePickers();
+            clearNewContractForm();
+            resetEditContractForm();
+            switchContractModalTab(defaultTab);
+            document.getElementById('contractModal').classList.remove('hidden');
+        }
+
+        function closeContractModal() {
+            document.getElementById('contractModal').classList.add('hidden');
+        }
+
+        function switchContractModalTab(tab) {
+            const addBtn = document.getElementById('cm-tab-btn-add');
+            const editBtn = document.getElementById('cm-tab-btn-edit');
+            const addPanel = document.getElementById('cm-panel-add');
+            const editPanel = document.getElementById('cm-panel-edit');
+
+            if (tab === 'ADD') {
+                addBtn.classList.add('active');
+                editBtn.classList.remove('active');
+                addPanel.classList.remove('hidden');
+                editPanel.classList.add('hidden');
+            } else {
+                editBtn.classList.add('active');
+                addBtn.classList.remove('active');
+                editPanel.classList.remove('hidden');
+                addPanel.classList.add('hidden');
+            }
+        }
+
+        function clearNewContractForm() {
+            ['nc_cid', 'nc_name', 'nc_location', 'nc_contractor', 'nc_abc', 'nc_cost', 'nc_fund', 'nc_ntp', 'nc_expiry'].forEach(id => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.value = '';
+                if (el._flatpickr) el._flatpickr.clear();
+                if (el.tagName === 'TEXTAREA') el.style.height = '46px';
+            });
+            document.getElementById('nc_warning').classList.add('hidden');
+            document.getElementById('nc_warning_text').innerHTML = '';
+        }
+
+        function resetEditContractForm() {
+            document.getElementById('ec_search').value = '';
+            document.getElementById('ec_form_container').classList.add('hidden');
+            document.getElementById('ec_empty_hint').classList.remove('hidden');
+        }
+
+        // Modal Dropdown Helpers (Contractor = strict, Fund = flexible)
+        function renderModalDropdown(listId, dataKey, filterText, inputId) {
+            const list = window.dropdownLists[dataKey] || [];
+            const container = document.getElementById(listId);
+            if (!container) return;
+            const lowerFilter = (filterText || '').toLowerCase();
+
+            container.innerHTML = '';
+            const matches = list.filter(item => item.toLowerCase().includes(lowerFilter));
+            if (matches.length === 0) {
+                container.innerHTML = `<div class="p-3 text-slate-400 italic text-sm font-bold">${dataKey === 'contractors' ? 'No matching contractor...' : 'No saved matches (you may type a new one)...'}</div>`;
+                return;
+            }
+            matches.forEach(item => {
+                const div = document.createElement('div');
+                div.className = 'combo-item';
+                div.textContent = item;
+                div.onmousedown = function(e) {
+                    e.preventDefault();
+                    const inputEl = document.getElementById(inputId);
+                    if (inputEl) inputEl.value = item;
+                    container.classList.add('hidden');
+                };
+                container.appendChild(div);
+            });
+        }
+
+        function showModalDropdown(listId, dataKey, inputId) {
+            const container = document.getElementById(listId);
+            const inputEl = document.getElementById(inputId);
+            if (container && inputEl) {
+                container.classList.remove('hidden');
+                renderModalDropdown(listId, dataKey, inputEl.value, inputId);
+            }
+        }
+
+        function filterModalDropdown(inputId, listId, dataKey) {
+            const inputEl = document.getElementById(inputId);
+            const container = document.getElementById(listId);
+            if (container) container.classList.remove('hidden');
+            renderModalDropdown(listId, dataKey, inputEl ? inputEl.value : '', inputId);
+        }
+
+        function toggleModalDropdown(listId, dataKey, inputId) {
+            const container = document.getElementById(listId);
+            const inputEl = document.getElementById(inputId);
+            if (!container || !inputEl) return;
+            if (container.classList.contains('hidden')) {
+                inputEl.focus();
+                showModalDropdown(listId, dataKey, inputId);
+            } else {
+                container.classList.add('hidden');
+            }
+        }
+
+        function hideModalDropdownDelayed(listId, inputId, dataKey, isStrict) {
+            setTimeout(() => {
+                const container = document.getElementById(listId);
+                if (container) container.classList.add('hidden');
+
+                if (!isStrict) return;
+                const inputEl = document.getElementById(inputId);
+                if (inputEl && inputEl.value.trim() !== '') {
+                    const list = window.dropdownLists[dataKey] || [];
+                    const inputVal = inputEl.value.trim().toLowerCase();
+                    const exactMatch = list.find(o => o.toLowerCase() === inputVal);
+                    if (!exactMatch) {
+                        showToast("Invalid Contractor. Please select an existing Contractor from the dropdown list.", "error");
+                        inputEl.value = "";
+                    } else if (inputEl.value !== exactMatch) {
+                        inputEl.value = exactMatch;
+                    }
+                }
+            }, 200);
+        }
+
+        // ==========================================
+        // ADD NEW CONTRACT (CHECK ALL 10 SHEETS + WRITE)
+        // ==========================================
+        async function submitNewContract() {
+            const cid = document.getElementById('nc_cid').value.trim();
+            const warnBox = document.getElementById('nc_warning');
+            const warnText = document.getElementById('nc_warning_text');
+            warnBox.classList.add('hidden');
+
+            if (!cid) {
+                showToast("Contract ID is required.", "error");
+                document.getElementById('nc_cid').focus();
+                return;
+            }
+
+            // Strictly validate Contractor against existing dropdown list
+            const contractorVal = document.getElementById('nc_contractor').value.trim();
+            let validatedContractor = '';
+            if (contractorVal !== '') {
+                const match = (window.dropdownLists.contractors || []).find(c => c.toLowerCase() === contractorVal.toLowerCase());
+                if (!match) {
+                    showToast("Invalid Contractor. Please choose an existing Contractor from the dropdown list.", "error");
+                    document.getElementById('nc_contractor').focus();
+                    return;
+                }
+                validatedContractor = match;
+                document.getElementById('nc_contractor').value = match;
+            }
+
+            const btn = document.getElementById('btnSubmitNewContract');
+            const origBtnHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Checking Sheets...`;
+
+            try {
+                const token = await GoogleSheetsAPI.getAuthToken();
+
+                // 1. Fetch Column A of ALL 10 sheets to check duplicates and find each sheet's last Contract ID row
+                const rangesQuery = CONTRACT_TARGET_SHEETS.map(name => `ranges=${encodeURIComponent(name + "!A:A")}`).join('&');
+                const colARes = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${API_CONFIG.SPREADSHEET_ID}/values:batchGet?${rangesQuery}`, {
+                    headers: { Authorization: `Bearer ${token}` }
+                });
+                if (!colARes.ok) throw new Error("Failed to read Column A across sheets.");
+                const colAJson = await colARes.json();
+                const valueRanges = colAJson.valueRanges || [];
+
+                const duplicateSheets = [];
+                const nextRowBySheet = {};
+
+                CONTRACT_TARGET_SHEETS.forEach((sheetName, idx) => {
+                    const values = (valueRanges[idx] && valueRanges[idx].values) ? valueRanges[idx].values : [];
+                    let lastNonEmptyRow = 0;
+
+                    for (let r = 0; r < values.length; r++) {
+                        const cellVal = String((values[r] && values[r][0]) || '').trim();
+                        if (cellVal !== '') {
+                            lastNonEmptyRow = r + 1;
+                            // Row 4+ (index >= 3) are Contract ID entries
+                            if (r >= 3 && cellVal.toUpperCase() === cid.toUpperCase()) {
+                                duplicateSheets.push(sheetName);
+                            }
+                        }
+                    }
+
+                    // Always write after the last non-empty row in Column A (at least Row 4)
+                    nextRowBySheet[sheetName] = Math.max(3, lastNonEmptyRow) + 1;
+                });
+
+                // 2. Warn & block if Contract ID already exists in ANY of the 10 sheets
+                if (duplicateSheets.length > 0) {
+                    warnText.innerHTML = `Contract ID <strong>"${cid}"</strong> already exists in the following sheet(s): <span class="underline">${duplicateSheets.join(', ')}</span>. Cannot add duplicate.`;
+                    warnBox.classList.remove('hidden');
+                    showToast(`Contract ID "${cid}" already exists!`, "error");
+                    return;
+                }
+
+                btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Saving Contract...`;
+
+                // 3. Prepare PDO values (only the 9 fields; Year or other formula columns are untouched)
+                const fieldValues = {
+                    'CONTRACT ID': cid,
+                    'PROJECT NAME': document.getElementById('nc_name').value.trim(),
+                    'LOCATION': document.getElementById('nc_location').value.trim(),
+                    'CONTRACTOR': validatedContractor,
+                    'ABC': toCurrencyFormat(document.getElementById('nc_abc').value),
+                    'CONTRACT COST': toCurrencyFormat(document.getElementById('nc_cost').value),
+                    'FUND': document.getElementById('nc_fund').value.trim(),
+                    'NTP': document.getElementById('nc_ntp').value.trim(),
+                    'EXPIRY DATE': document.getElementById('nc_expiry').value.trim()
+                };
+
+                const batchData = [];
+                const pdoHeaders = serverData.PDO.headers.map(h => String(h || '').toUpperCase().trim());
+                const pdoNextRow = nextRowBySheet['PDO'];
+
+                PDO_FORM_FIELDS.forEach(f => {
+                    const colIdx = pdoHeaders.indexOf(f.header.toUpperCase());
+                    if (colIdx > -1) {
+                        batchData.push({
+                            range: `PDO!${colToLetter(colIdx)}${pdoNextRow}`,
+                            values: [[fieldValues[f.header]]]
+                        });
+                    }
+                });
+
+                // 4. Write ONLY Contract ID to Column A of the other 9 sheets
+                CONTRACT_TARGET_SHEETS.forEach(sheetName => {
+                    if (sheetName === 'PDO') return;
+                    batchData.push({
+                        range: `${sheetName}!A${nextRowBySheet[sheetName]}`,
+                        values: [[cid]]
+                    });
+                });
+
+                const writeRes = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${API_CONFIG.SPREADSHEET_ID}/values:batchUpdate`, {
+                    method: 'POST',
+                    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ valueInputOption: 'USER_ENTERED', data: batchData })
+                });
+                if (!writeRes.ok) throw new Error("Failed to write new contract to Google Sheets.");
+
+                // 5. Log creation to History sheet
+                if (serverData.HISTORY) {
+                    const timestamp = new Date().toLocaleString('en-US', { timeZone: 'Asia/Manila' });
+                    const user = loggedInUser ? (loggedInUser.name || loggedInUser.username) : 'Admin';
+                    const histRow = [cid, timestamp, user, 'PDO', 'New Contract Added', fieldValues['PROJECT NAME'] || cid];
+                    await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${API_CONFIG.SPREADSHEET_ID}/values/History!A1:append?valueInputOption=USER_ENTERED`, {
+                        method: 'POST',
+                        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ values: [histRow] })
+                    });
+                    const nextHistRow = serverData.HISTORY.rows.length > 0
+                        ? serverData.HISTORY.rows[serverData.HISTORY.rows.length - 1].rowNumber + 1
+                        : 4;
+                    serverData.HISTORY.rows.push({ rowNumber: nextHistRow, values: histRow });
+                }
+
+                // 6. Refresh PDO tab locally (so any formula-generated Year column is read) & update local tabs
+                const refreshedPdo = await GoogleSheetsAPI.fetchSingleTab('PDO');
+                if (refreshedPdo) serverData.PDO = refreshedPdo;
+
+                ['DATE', 'PCMA', 'BILLING', 'VO', 'WSO_WRO_CTE'].forEach(tabKey => {
+                    const sheetCfg = TAB_CONFIG.find(t => t.key === tabKey);
+                    if (!sheetCfg || !serverData[tabKey]) return;
+                    const newRowArr = new Array(serverData[tabKey].headers.length).fill("");
+                    newRowArr[0] = cid;
+                    serverData[tabKey].rows.push({
+                        rowNumber: nextRowBySheet[sheetCfg.sheetName],
+                        values: newRowArr
+                    });
+                });
+
+                processData();
+                closeContractModal();
+                showToast(`Contract "${cid}" added to all 10 sheets!`, "success");
+
+            } catch (e) {
+                console.error("Add Contract Error:", e);
+                showToast("Error adding contract: " + e.message, "error");
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = origBtnHtml;
+            }
+        }
+
+        // ==========================================
+        // EDIT / UPDATE CONTRACT TAB (PDO ONLY + HISTORY)
+        // ==========================================
+        function showEditSearchDropdown() {
+            const list = document.getElementById('ec_search_list');
+            if (list) {
+                list.classList.remove('hidden');
+                filterEditSearchDropdown();
+            }
+        }
+
+        function filterEditSearchDropdown() {
+            const input = document.getElementById('ec_search');
+            const list = document.getElementById('ec_search_list');
+            if (!input || !list) return;
+            list.classList.remove('hidden');
+
+            const q = input.value.toLowerCase().trim();
+            const matches = pdoRecords.filter(p =>
+                !q || p.id.toLowerCase().includes(q) || p.name.toLowerCase().includes(q)
+            ).slice(0, 50);
+
+            list.innerHTML = '';
+            if (matches.length === 0) {
+                list.innerHTML = `<div class="p-3 text-slate-400 italic text-sm font-bold">No matching Contract ID found...</div>`;
+                return;
+            }
+
+            matches.forEach(p => {
+                const div = document.createElement('div');
+                div.className = 'combo-item';
+                div.innerHTML = `<span class="text-[#c55a11] font-black">${p.id}</span> <span class="text-slate-500 text-xs ml-2">${p.name}</span>`;
+                div.onmousedown = function(e) {
+                    e.preventDefault();
+                    input.value = p.id;
+                    list.classList.add('hidden');
+                    loadContractIntoEditForm(p.id);
+                };
+                list.appendChild(div);
+            });
+        }
+
+        function searchContractForEdit() {
+            const q = document.getElementById('ec_search').value.trim();
+            document.getElementById('ec_search_list').classList.add('hidden');
+            if (!q) {
+                showToast("Please enter a Contract ID to search.", "error");
+                return;
+            }
+            const exact = pdoRecords.find(p => p.id.toUpperCase() === q.toUpperCase());
+            if (!exact) {
+                showToast(`Contract ID "${q}" not found in PDO.`, "error");
+                return;
+            }
+            loadContractIntoEditForm(exact.id);
+        }
+
+        async function loadContractIntoEditForm(cid) {
+            try {
+                // Fetch latest PDO row from sheet if available so edits never use stale data
+                const pdoTab = serverData.PDO;
+                const h = pdoTab.headers.map(s => String(s || '').toUpperCase().trim());
+                const idCol = h.indexOf('CONTRACT ID');
+                const rowObj = pdoTab.rows.find(r => String(r.values[idCol] || '').trim().toUpperCase() === cid.toUpperCase());
+                if (!rowObj) {
+                    showToast(`Contract ID "${cid}" not found in PDO.`, "error");
+                    return;
+                }
+
+                try {
+                    const token = await GoogleSheetsAPI.getAuthToken();
+                    const res = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${API_CONFIG.SPREADSHEET_ID}/values/${encodeURIComponent(`PDO!${rowObj.rowNumber}:${rowObj.rowNumber}`)}`, {
+                        headers: { Authorization: `Bearer ${token}` }
+                    });
+                    if (res.ok) {
+                        const json = await res.json();
+                        if (json.values && json.values[0] && String(json.values[0][idCol] || '').trim().toUpperCase() === cid.toUpperCase()) {
+                            const padded = [...json.values[0]];
+                            while (padded.length < pdoTab.headers.length) padded.push("");
+                            rowObj.values = padded;
+                        }
+                    }
+                } catch (err) {
+                    console.warn("Using cached PDO row for edit:", err);
+                }
+
+                const getVal = (headerName) => {
+                    const idx = h.indexOf(headerName.toUpperCase());
+                    return idx > -1 ? (rowObj.values[idx] || '') : '';
+                };
+
+                document.getElementById('ec_cid').value = getVal('CONTRACT ID');
+                document.getElementById('ec_name').value = getVal('PROJECT NAME');
+                document.getElementById('ec_location').value = getVal('LOCATION');
+                document.getElementById('ec_contractor').value = getVal('CONTRACTOR');
+                document.getElementById('ec_abc').value = toCurrencyFormat(getVal('ABC'));
+                document.getElementById('ec_cost').value = toCurrencyFormat(getVal('CONTRACT COST'));
+                document.getElementById('ec_fund').value = getVal('FUND');
+
+                const ntpFmt = formatDt(getVal('NTP'));
+                const expFmt = formatDt(getVal('EXPIRY DATE'));
+                const ntpEl = document.getElementById('ec_ntp');
+                const expEl = document.getElementById('ec_expiry');
+                ntpEl.value = ntpFmt;
+                expEl.value = expFmt;
+                if (ntpEl._flatpickr) ntpEl._flatpickr.setDate(ntpFmt || null, false);
+                if (expEl._flatpickr) expEl._flatpickr.setDate(expFmt || null, false);
+
+                document.getElementById('ec_empty_hint').classList.add('hidden');
+                document.getElementById('ec_form_container').classList.remove('hidden');
+
+                setTimeout(() => {
+                    autoExpand(document.getElementById('ec_name'));
+                    autoExpand(document.getElementById('ec_location'));
+                }, 20);
+            } catch (e) {
+                showToast("Failed to load contract details: " + e.message, "error");
+            }
+        }
+
+        async function submitEditContract() {
+            const cid = document.getElementById('ec_cid').value.trim();
+            if (!cid) return;
+
+            // Strictly validate Contractor against existing dropdown list
+            const contractorVal = document.getElementById('ec_contractor').value.trim();
+            let validatedContractor = '';
+            if (contractorVal !== '') {
+                const match = (window.dropdownLists.contractors || []).find(c => c.toLowerCase() === contractorVal.toLowerCase());
+                if (!match) {
+                    showToast("Invalid Contractor. Please choose an existing Contractor from the dropdown list.", "error");
+                    document.getElementById('ec_contractor').focus();
+                    return;
+                }
+                validatedContractor = match;
+                document.getElementById('ec_contractor').value = match;
+            }
+
+            const btn = document.getElementById('btnSubmitEditContract');
+            const origBtnHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Saving...`;
+
+            try {
+                const token = await GoogleSheetsAPI.getAuthToken();
+                const pdoTab = serverData.PDO;
+                const pdoHeaders = pdoTab.headers.map(h => String(h || '').toUpperCase().trim());
+                const idCol = pdoHeaders.indexOf('CONTRACT ID');
+                const rowObj = pdoTab.rows.find(r => String(r.values[idCol] || '').trim().toUpperCase() === cid.toUpperCase());
+                if (!rowObj) throw new Error(`Contract ID "${cid}" not found in PDO.`);
+
+                const newValues = {
+                    'PROJECT NAME': document.getElementById('ec_name').value.trim(),
+                    'LOCATION': document.getElementById('ec_location').value.trim(),
+                    'CONTRACTOR': validatedContractor,
+                    'ABC': toCurrencyFormat(document.getElementById('ec_abc').value),
+                    'CONTRACT COST': toCurrencyFormat(document.getElementById('ec_cost').value),
+                    'FUND': document.getElementById('ec_fund').value.trim(),
+                    'NTP': document.getElementById('ec_ntp').value.trim(),
+                    'EXPIRY DATE': document.getElementById('ec_expiry').value.trim()
+                };
+
+                const payload = [];
+                const changedFields = [];
+
+                PDO_FORM_FIELDS.forEach(f => {
+                    if (f.header === 'CONTRACT ID') return; // Locked / Read-only
+                    const colIdx = pdoHeaders.indexOf(f.header.toUpperCase());
+                    if (colIdx < 0) return;
+
+                    const oldRaw = rowObj.values[colIdx] || '';
+                    const oldComparable = f.type === 'date'
+                        ? formatDt(oldRaw)
+                        : (f.type === 'currency' ? toCurrencyFormat(oldRaw) : String(oldRaw).trim());
+                    const newVal = newValues[f.header];
+
+                    if (oldComparable !== newVal) {
+                        rowObj.values[colIdx] = newVal;
+                        payload.push({
+                            range: `PDO!${colToLetter(colIdx)}${rowObj.rowNumber}`,
+                            values: [[newVal]]
+                        });
+                        changedFields.push({ headerName: f.header, value: newVal });
+                    }
+                });
+
+                if (payload.length === 0) {
+                    showToast("No changes detected.", "info");
+                    return;
+                }
+
+                // Log edits to History sheet (same-day overwrite or append, matching inline auto-save)
+                const historyAppends = [];
+                if (serverData.HISTORY) {
+                    const timestamp = new Date().toLocaleString('en-US', { timeZone: 'Asia/Manila' });
+                    const user = loggedInUser ? (loggedInUser.name || loggedInUser.username) : 'Admin';
+                    const histData = serverData.HISTORY.rows;
+                    const currentDate = timestamp.split(',')[0].trim();
+
+                    changedFields.forEach(cf => {
+                        let targetLog = null;
+                        for (let i = histData.length - 1; i >= 0; i--) {
+                            const hRow = histData[i];
+                            if (hRow.values[0] === cid && hRow.values[3] === 'PDO' && hRow.values[4] === cf.headerName) {
+                                const logDate = (hRow.values[1] || '').split(',')[0].trim();
+                                if (logDate === currentDate) targetLog = hRow;
+                                break;
+                            }
+                        }
+
+                        if (targetLog) {
+                            targetLog.values[1] = timestamp;
+                            targetLog.values[5] = String(cf.value);
+                            payload.push({
+                                range: `History!A${targetLog.rowNumber}:F${targetLog.rowNumber}`,
+                                values: [[cid, timestamp, user, 'PDO', cf.headerName, String(cf.value)]]
+                            });
+                        } else {
+                            const newRowVal = [cid, timestamp, user, 'PDO', cf.headerName, String(cf.value)];
+                            historyAppends.push(newRowVal);
+                            const nextRow = histData.length > 0 ? histData[histData.length - 1].rowNumber + 1 : 4;
+                            histData.push({ rowNumber: nextRow, values: newRowVal });
+                        }
+                    });
+                }
+
+                const batchRes = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${API_CONFIG.SPREADSHEET_ID}/values:batchUpdate`, {
+                    method: 'POST',
+                    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ valueInputOption: 'USER_ENTERED', data: payload })
+                });
+                if (!batchRes.ok) throw new Error("Failed to update PDO.");
+
+                if (historyAppends.length > 0) {
+                    await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${API_CONFIG.SPREADSHEET_ID}/values/History!A1:append?valueInputOption=USER_ENTERED`, {
+                        method: 'POST',
+                        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ values: historyAppends })
+                    });
+                }
+
+                buildDatalists();
+                updateMasterRowDisplay(cid);
+                if (currentOpenCid === cid) {
+                    syncInlineTabFields(cid);
+                    if (currentActiveTab === 'HISTORY') renderHistoryTab(cid);
+                }
+                if (!document.getElementById('historyModal').classList.contains('hidden')) {
+                    renderGlobalHistory();
+                }
+
+                closeContractModal();
+                showToast(`Contract "${cid}" updated successfully!`, "success");
+
+            } catch (e) {
+                console.error("Edit Contract Error:", e);
+                showToast("Error updating contract: " + e.message, "error");
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = origBtnHtml;
             }
         }
     </script>
