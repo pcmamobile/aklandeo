@@ -1659,68 +1659,108 @@
         context.closePath();
       }
 
-      // Classic Pin Badge
+      // Classic Pin Badge (using the glossy straight-down push-pin)
       function drawPinBadge(context, x, y, size) {
         context.save();
         roundRectPath(context, x, y, size, size, size * 0.22);
-        context.fillStyle = 'rgba(59, 130, 246, 0.22)';
+        const bgGrad = context.createLinearGradient(x, y, x + size, y + size);
+        bgGrad.addColorStop(0, '#3b82f6');
+        bgGrad.addColorStop(1, '#0284c7');
+        context.fillStyle = bgGrad;
         context.fill();
-        context.lineWidth = Math.max(1.5, size * 0.04);
-        context.strokeStyle = '#60a5fa';
+        context.lineWidth = Math.max(1.5, size * 0.035);
+        context.strokeStyle = 'rgba(147, 197, 253, 0.85)';
         context.stroke();
-
-        const cx = x + size / 2;
-        const cy = y + size * 0.44;
-        context.beginPath();
-        context.arc(cx, cy + size * 0.22, size * 0.24, 0, Math.PI * 2);
-        context.strokeStyle = 'rgba(96, 165, 250, 0.45)';
-        context.lineWidth = Math.max(1.2, size * 0.035);
-        context.stroke();
-
-        const r = size * 0.2;
-        context.beginPath();
-        context.arc(cx, cy, r, Math.PI, 0, false);
-        context.quadraticCurveTo(cx + r, cy + r * 0.9, cx, cy + r * 1.75);
-        context.quadraticCurveTo(cx - r, cy + r * 0.9, cx - r, cy);
-        context.closePath();
-        context.fillStyle = '#ef4444';
-        context.fill();
-
-        context.beginPath();
-        context.arc(cx, cy, r * 0.4, 0, Math.PI * 2);
-        context.fillStyle = '#ffffff';
-        context.fill();
         context.restore();
+
+        drawCenterMapPin(context, x + size / 2, y + size * 0.72, size * 1.85);
       }
 
-      // Helper: Draw a small centered red push-pin with a small white circle (no blue halo)
+      // Helper: Draw a small straight-down glossy red push-pin with thin silver needle
       function drawCenterMapPin(context, cx, cy, size) {
         context.save();
-        const r = Math.max(3, size * 0.078);
-        const pinTopY = cy - r * 1.25;
+        const r = Math.max(3.5, size * 0.088);
+        const needleLen = r * 1.15;
+        const headCy = cy - needleLen - r * 0.72;
+        const needleW = Math.max(1.5, r * 0.24);
 
+        // Subtle ground shadow at the exact needle tip
+        context.beginPath();
+        context.ellipse(cx, cy, r * 0.36, r * 0.15, 0, 0, Math.PI * 2);
+        context.fillStyle = 'rgba(15, 23, 42, 0.45)';
+        context.fill();
+
+        // Drop shadow for the whole push-pin
         context.shadowColor = 'rgba(15, 23, 42, 0.65)';
-        context.shadowBlur = Math.max(2, size * 0.05);
+        context.shadowBlur = Math.max(2, size * 0.045);
+        context.shadowOffsetX = Math.max(0.5, size * 0.012);
         context.shadowOffsetY = Math.max(1, size * 0.02);
 
+        // Dark outer rim on needle so silver stays visible on bright maps
+        context.lineCap = 'round';
         context.beginPath();
-        context.arc(cx, pinTopY, r, Math.PI, 0, false);
-        context.quadraticCurveTo(cx + r, pinTopY + r * 0.85, cx, cy);
-        context.quadraticCurveTo(cx - r, pinTopY + r * 0.85, cx - r, pinTopY);
-        context.closePath();
-        context.fillStyle = '#ef4444';
-        context.fill();
-
-        context.shadowColor = 'transparent';
-        context.lineWidth = Math.max(1, size * 0.015);
-        context.strokeStyle = '#ffffff';
+        context.moveTo(cx, headCy + r * 0.75);
+        context.lineTo(cx, cy);
+        context.lineWidth = needleW + Math.max(1, r * 0.14);
+        context.strokeStyle = 'rgba(15, 23, 42, 0.7)';
         context.stroke();
 
-        // Small white inner circle
+        // Metallic silver needle shaft
+        context.shadowColor = 'transparent';
+        const needleGrad = context.createLinearGradient(cx - needleW / 2, 0, cx + needleW / 2, 0);
+        needleGrad.addColorStop(0, '#f1f5f9');
+        needleGrad.addColorStop(0.55, '#cbd5e1');
+        needleGrad.addColorStop(1, '#64748b');
         context.beginPath();
-        context.arc(cx, pinTopY, r * 0.36, 0, Math.PI * 2);
-        context.fillStyle = '#ffffff';
+        context.moveTo(cx, headCy + r * 0.75);
+        context.lineTo(cx, cy);
+        context.lineWidth = needleW;
+        context.strokeStyle = needleGrad;
+        context.stroke();
+
+        // 3D glossy red-pink spherical push-pin head
+        context.save();
+        context.shadowColor = 'rgba(15, 23, 42, 0.55)';
+        context.shadowBlur = Math.max(2, size * 0.045);
+        context.shadowOffsetX = Math.max(0.5, size * 0.01);
+        context.shadowOffsetY = Math.max(1, size * 0.02);
+
+        const sphereGrad = context.createRadialGradient(
+          cx + r * 0.24, headCy - r * 0.28, r * 0.08,
+          cx, headCy, r * 1.05
+        );
+        sphereGrad.addColorStop(0, '#ff6b8b');
+        sphereGrad.addColorStop(0.35, '#f43f5e');
+        sphereGrad.addColorStop(0.75, '#e11d48');
+        sphereGrad.addColorStop(1, '#9f1239');
+
+        context.beginPath();
+        context.arc(cx, headCy, r, 0, Math.PI * 2);
+        context.fillStyle = sphereGrad;
         context.fill();
+        context.restore();
+
+        // Crisp subtle rim around pin head
+        context.beginPath();
+        context.arc(cx, headCy, r, 0, Math.PI * 2);
+        context.lineWidth = Math.max(0.8, r * 0.08);
+        context.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+        context.stroke();
+
+        // Glossy white top-right specular highlight
+        const shineGrad = context.createRadialGradient(
+          cx + r * 0.3, headCy - r * 0.32, 0,
+          cx + r * 0.3, headCy - r * 0.32, r * 0.36
+        );
+        shineGrad.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+        shineGrad.addColorStop(0.55, 'rgba(255, 255, 255, 0.45)');
+        shineGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+
+        context.beginPath();
+        context.arc(cx + r * 0.3, headCy - r * 0.32, r * 0.36, 0, Math.PI * 2);
+        context.fillStyle = shineGrad;
+        context.fill();
+
         context.restore();
       }
 
@@ -1783,7 +1823,7 @@
         context.stroke();
 
         const cx = x + size / 2;
-        const cy = y + size * 0.54;
+        const cy = y + size * 0.6;
         drawCenterMapPin(context, cx, cy, size);
         context.restore();
 
