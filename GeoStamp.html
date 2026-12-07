@@ -432,6 +432,11 @@
       border-color: var(--primary);
     }
 
+    select:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
     .toggle-row {
       display: flex;
       flex-wrap: wrap;
@@ -966,6 +971,27 @@
           </div>
         </div>
 
+        <div class="two-col" style="margin-top: 10px;">
+          <div>
+            <label class="field-label" for="iconMode">Badge / Icon</label>
+            <select id="iconMode">
+              <option value="auto" selected>Auto (Mini-Map / Logo)</option>
+              <option value="minimap">Mini-Map (GPS)</option>
+              <option value="logo">GeoStamp Map Logo</option>
+              <option value="pin">Pin Badge</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="miniMapStyle">Mini-Map Style</label>
+            <select id="miniMapStyle">
+              <option value="street" selected>Street Map (Esri)</option>
+              <option value="osm">OpenStreetMap</option>
+              <option value="satellite">Satellite</option>
+              <option value="topo">Topo Map</option>
+            </select>
+          </div>
+        </div>
+
         <div class="toggle-row" style="margin-top: 12px;">
           <label class="chip-check">
             <input id="showCoords" type="checkbox" checked />
@@ -981,7 +1007,7 @@
           </label>
           <label class="chip-check">
             <input id="showIcon" type="checkbox" checked />
-            Show Pin Badge
+            Show Map / Badge
           </label>
         </div>
       </section>
@@ -1089,6 +1115,8 @@
       const stampThemeSelect = document.getElementById('stampTheme');
       const stampScaleSelect = document.getElementById('stampScale');
       const coordFormatSelect = document.getElementById('coordFormat');
+      const iconModeSelect = document.getElementById('iconMode');
+      const miniMapStyleSelect = document.getElementById('miniMapStyle');
       const showCoordsCheck = document.getElementById('showCoords');
       const showDateCheck = document.getElementById('showDate');
       const showTimeCheck = document.getElementById('showTime');
@@ -1149,7 +1177,7 @@
 
       L.tileLayer(
         'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
-        { maxZoom: 22, maxNativeZoom: 18 }
+        { maxZoom: 22, maxNativeZoom: 18, crossOrigin: 'anonymous' }
       ).addTo(map);
 
       window.addEventListener('resize', () => {
@@ -1217,22 +1245,22 @@
 
       const bigStreetLayer = L.tileLayer(
         'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
-        { maxZoom: 22, maxNativeZoom: 18, attribution: 'Tiles &copy; Esri' }
+        { maxZoom: 22, maxNativeZoom: 18, crossOrigin: 'anonymous', attribution: 'Tiles &copy; Esri' }
       ).addTo(bigMap);
 
       const bigOsmLayer = L.tileLayer(
         'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-        { maxZoom: 22, maxNativeZoom: 19, attribution: '&copy; OpenStreetMap contributors' }
+        { maxZoom: 22, maxNativeZoom: 19, crossOrigin: 'anonymous', attribution: '&copy; OpenStreetMap contributors' }
       );
 
       const bigSatelliteLayer = L.tileLayer(
         'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-        { maxZoom: 22, maxNativeZoom: 18, attribution: 'Tiles &copy; Esri' }
+        { maxZoom: 22, maxNativeZoom: 18, crossOrigin: 'anonymous', attribution: 'Tiles &copy; Esri' }
       );
 
       const bigTopoLayer = L.tileLayer(
         'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
-        { maxZoom: 22, maxNativeZoom: 18, attribution: 'Tiles &copy; Esri' }
+        { maxZoom: 22, maxNativeZoom: 18, crossOrigin: 'anonymous', attribution: 'Tiles &copy; Esri' }
       );
 
       L.control.layers({
@@ -1631,6 +1659,7 @@
         context.closePath();
       }
 
+      // Classic Pin Badge
       function drawPinBadge(context, x, y, size) {
         context.save();
         roundRectPath(context, x, y, size, size, size * 0.22);
@@ -1664,6 +1693,228 @@
         context.restore();
       }
 
+      // Helper: Draw a small centered red push-pin with a small white circle (no blue halo)
+      function drawCenterMapPin(context, cx, cy, size) {
+        context.save();
+        const r = Math.max(3, size * 0.078);
+        const pinTopY = cy - r * 1.25;
+
+        context.shadowColor = 'rgba(15, 23, 42, 0.65)';
+        context.shadowBlur = Math.max(2, size * 0.05);
+        context.shadowOffsetY = Math.max(1, size * 0.02);
+
+        context.beginPath();
+        context.arc(cx, pinTopY, r, Math.PI, 0, false);
+        context.quadraticCurveTo(cx + r, pinTopY + r * 0.85, cx, cy);
+        context.quadraticCurveTo(cx - r, pinTopY + r * 0.85, cx - r, pinTopY);
+        context.closePath();
+        context.fillStyle = '#ef4444';
+        context.fill();
+
+        context.shadowColor = 'transparent';
+        context.lineWidth = Math.max(1, size * 0.015);
+        context.strokeStyle = '#ffffff';
+        context.stroke();
+
+        // Small white inner circle
+        context.beginPath();
+        context.arc(cx, pinTopY, r * 0.36, 0, Math.PI * 2);
+        context.fillStyle = '#ffffff';
+        context.fill();
+        context.restore();
+      }
+
+      // GeoStamp Cartographic Map Logo (used when "Logo" selected or no GPS / offline fallback)
+      function drawGeoStampLogo(context, x, y, size) {
+        context.save();
+        const radius = size * 0.2;
+        roundRectPath(context, x, y, size, size, radius);
+        context.clip();
+
+        // Map land gradient base
+        const bgGrad = context.createLinearGradient(x, y, x + size, y + size);
+        bgGrad.addColorStop(0, '#e2e8f0');
+        bgGrad.addColorStop(1, '#cbd5e1');
+        context.fillStyle = bgGrad;
+        context.fillRect(x, y, size, size);
+
+        // Soft green park zone (top-left)
+        context.fillStyle = '#bbf7d0';
+        context.beginPath();
+        context.moveTo(x, y);
+        context.lineTo(x + size * 0.52, y);
+        context.lineTo(x + size * 0.34, y + size * 0.44);
+        context.lineTo(x, y + size * 0.36);
+        context.closePath();
+        context.fill();
+
+        // Soft blue river/water curve (bottom-right)
+        context.fillStyle = '#7dd3fc';
+        context.beginPath();
+        context.moveTo(x + size * 0.42, y + size);
+        context.quadraticCurveTo(x + size * 0.65, y + size * 0.68, x + size, y + size * 0.54);
+        context.lineTo(x + size, y + size);
+        context.closePath();
+        context.fill();
+
+        // Secondary city streets
+        context.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+        context.lineWidth = Math.max(1.5, size * 0.045);
+        context.beginPath();
+        context.moveTo(x + size * 0.28, y);
+        context.lineTo(x + size * 0.46, y + size);
+        context.moveTo(x, y + size * 0.66);
+        context.lineTo(x + size, y + size * 0.46);
+        context.stroke();
+
+        // Main avenue / highway
+        context.strokeStyle = '#fbbf24';
+        context.lineWidth = Math.max(2, size * 0.075);
+        context.beginPath();
+        context.moveTo(x - size * 0.05, y + size * 0.32);
+        context.lineTo(x + size * 1.05, y + size * 0.72);
+        context.stroke();
+
+        context.strokeStyle = '#ffffff';
+        context.lineWidth = Math.max(1.5, size * 0.065);
+        context.beginPath();
+        context.moveTo(x + size * 0.72, y - size * 0.05);
+        context.lineTo(x + size * 0.24, y + size * 1.05);
+        context.stroke();
+
+        const cx = x + size / 2;
+        const cy = y + size * 0.54;
+        drawCenterMapPin(context, cx, cy, size);
+        context.restore();
+
+        // Outer crisp badge border
+        context.save();
+        roundRectPath(context, x, y, size, size, radius);
+        context.lineWidth = Math.max(1.5, size * 0.036);
+        context.strokeStyle = '#60a5fa';
+        context.stroke();
+        context.restore();
+      }
+
+      // Mini-Map Tile Cache & CORS-Safe Renderer
+      const tileCache = new Map();
+      let tileRedrawTimer = null;
+
+      function scheduleTileRedraw() {
+        if (tileRedrawTimer) return;
+        tileRedrawTimer = setTimeout(() => {
+          tileRedrawTimer = null;
+          renderStamp();
+        }, 45);
+      }
+
+      function getMiniMapTileUrl(style, z, x, y) {
+        if (style === 'osm') {
+          return `https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
+        }
+        if (style === 'satellite') {
+          return `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`;
+        }
+        if (style === 'topo') {
+          return `https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/${z}/${y}/${x}`;
+        }
+        return `https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/${z}/${y}/${x}`;
+      }
+
+      function getCachedTile(style, z, x, y) {
+        const key = `${style}|${z}|${x}|${y}`;
+        const existing = tileCache.get(key);
+        if (existing) return existing;
+
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        const entry = { status: 'loading', img };
+        tileCache.set(key, entry);
+
+        img.onload = () => {
+          entry.status = 'loaded';
+          scheduleTileRedraw();
+        };
+        img.onerror = () => {
+          entry.status = 'error';
+        };
+        img.src = getMiniMapTileUrl(style, z, x, y);
+        return entry;
+      }
+
+      function drawMiniMapBadge(context, x, y, size, lat, lng, style) {
+        const zoom = 16;
+        const n = Math.pow(2, zoom);
+        const clampedLat = Math.max(-85.0511, Math.min(85.0511, lat));
+        const xFloat = ((lng + 180) / 360) * n;
+        const latRad = (clampedLat * Math.PI) / 180;
+        const yFloat = ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * n;
+
+        const tileX0 = Math.floor(xFloat);
+        const tileY0 = Math.floor(yFloat);
+        const fracX = xFloat - tileX0;
+        const fracY = yFloat - tileY0;
+
+        // Draw stylized logo underneath first as instant fallback while tiles load
+        drawGeoStampLogo(context, x, y, size);
+
+        const radius = size * 0.2;
+        const cx = x + size / 2;
+        const cy = y + size / 2;
+        const tileDrawSize = size * 0.82;
+
+        let anyTileLoaded = false;
+        const tilesToDraw = [];
+
+        for (let dx = -1; dx <= 1; dx++) {
+          for (let dy = -1; dy <= 1; dy++) {
+            const rawY = tileY0 + dy;
+            if (rawY < 0 || rawY >= n) continue;
+            const wrappedX = (((tileX0 + dx) % n) + n) % n;
+            const entry = getCachedTile(style, zoom, wrappedX, rawY);
+            if (entry.status === 'loaded' && entry.img.naturalWidth > 0) {
+              anyTileLoaded = true;
+              tilesToDraw.push({
+                img: entry.img,
+                drawX: cx + (dx - fracX) * tileDrawSize,
+                drawY: cy + (dy - fracY) * tileDrawSize
+              });
+            }
+          }
+        }
+
+        if (anyTileLoaded) {
+          context.save();
+          roundRectPath(context, x, y, size, size, radius);
+          context.clip();
+
+          context.fillStyle = style === 'satellite' ? '#0f172a' : '#e2e8f0';
+          context.fillRect(x, y, size, size);
+
+          tilesToDraw.forEach((t) => {
+            context.drawImage(t.img, t.drawX, t.drawY, tileDrawSize + 0.75, tileDrawSize + 0.75);
+          });
+
+          // Subtle edge vignette for crisp contrast
+          const vignette = context.createRadialGradient(cx, cy, size * 0.2, cx, cy, size * 0.72);
+          vignette.addColorStop(0, 'rgba(0, 0, 0, 0)');
+          vignette.addColorStop(1, 'rgba(15, 23, 42, 0.22)');
+          context.fillStyle = vignette;
+          context.fillRect(x, y, size, size);
+
+          // Small push-pin tip anchored directly on the GPS point
+          drawCenterMapPin(context, cx, cy, size);
+          context.restore();
+
+          context.save();
+          roundRectPath(context, x, y, size, size, radius);
+          context.lineWidth = Math.max(1.5, size * 0.038);
+          context.strokeStyle = style === 'satellite' ? 'rgba(255, 255, 255, 0.75)' : '#60a5fa';
+          context.stroke();
+          context.restore();
+        }
+      }
+
       function renderStamp() {
         if (!loadedImage) return;
 
@@ -1683,6 +1934,10 @@
         ctx.clearRect(0, 0, w, h);
         ctx.drawImage(loadedImage, 0, 0, w, h);
 
+        const lat = parseFloat(latInput.value);
+        const lng = parseFloat(lngInput.value);
+        const hasValidCoords = !isNaN(lat) && !isNaN(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
+
         const title = placeNameInput.value.trim() || 'Geotagged Photo';
         const address = addressTextInput.value.trim();
         const coordsText = showCoordsCheck.checked ? formatCoords(latInput.value, lngInput.value) : '';
@@ -1698,6 +1953,8 @@
         const theme = stampThemeSelect.value;
         const userScale = parseFloat(stampScaleSelect.value) || 1;
         const showIcon = showIconCheck.checked;
+        const iconMode = iconModeSelect.value;
+        const miniMapStyle = miniMapStyleSelect.value;
 
         const shortSide = Math.min(w, h);
         const unit = Math.max(12, shortSide * 0.025) * userScale;
@@ -1708,48 +1965,72 @@
         const isBanner = position === 'bottom-banner';
         const maxCardWidth = isBanner
           ? w - outerMargin * 2
-          : Math.min(w - outerMargin * 2, Math.max(w * 0.62, shortSide * 0.85));
-
-        const iconSize = showIcon ? unit * 2.5 : 0;
-        const iconGap = showIcon ? unit * 0.75 : 0;
-        const textMaxWidth = maxCardWidth - padX * 2 - iconSize - iconGap;
+          : Math.min(w - outerMargin * 2, Math.max(w * 0.68, shortSide * 0.9));
 
         const titleFont = `700 ${Math.round(unit * 1.05)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
         const bodyFont = `500 ${Math.round(unit * 0.78)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
         const metaFont = `600 ${Math.round(unit * 0.74)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
 
-        ctx.font = titleFont;
-        const titleLines = wrapTextLines(ctx, title, textMaxWidth);
+        function buildTextLayout(availWidth) {
+          ctx.font = titleFont;
+          const titleLines = wrapTextLines(ctx, title, availWidth);
 
-        ctx.font = bodyFont;
-        const addrLines = wrapTextLines(ctx, address, textMaxWidth);
-        const noteLines = noteText ? wrapTextLines(ctx, `Note: ${noteText}`, textMaxWidth) : [];
+          ctx.font = bodyFont;
+          const addrLines = wrapTextLines(ctx, address, availWidth);
+          const noteLines = noteText ? wrapTextLines(ctx, `Note: ${noteText}`, availWidth) : [];
 
-        ctx.font = metaFont;
-        const coordsLines = coordsText ? wrapTextLines(ctx, coordsText, textMaxWidth) : [];
+          ctx.font = metaFont;
+          const coordsLines = coordsText ? wrapTextLines(ctx, coordsText, availWidth) : [];
 
-        ctx.font = bodyFont;
-        const dateLines = dateTimeText ? wrapTextLines(ctx, `🕒 ${dateTimeText}`, textMaxWidth) : [];
+          ctx.font = bodyFont;
+          const dateLines = dateTimeText ? wrapTextLines(ctx, `🕒 ${dateTimeText}`, availWidth) : [];
 
-        const lineBlocks = [
-          { lines: titleLines, font: titleFont, lineH: unit * 1.32, kind: 'title' },
-          { lines: addrLines, font: bodyFont, lineH: unit * 1.08, kind: 'body' },
-          { lines: coordsLines, font: metaFont, lineH: unit * 1.08, kind: 'meta' },
-          { lines: dateLines, font: bodyFont, lineH: unit * 1.08, kind: 'body' },
-          { lines: noteLines, font: bodyFont, lineH: unit * 1.08, kind: 'note' }
-        ];
+          const blocks = [
+            { lines: titleLines, font: titleFont, lineH: unit * 1.32, kind: 'title' },
+            { lines: addrLines, font: bodyFont, lineH: unit * 1.08, kind: 'body' },
+            { lines: coordsLines, font: metaFont, lineH: unit * 1.08, kind: 'meta' },
+            { lines: dateLines, font: bodyFont, lineH: unit * 1.08, kind: 'body' },
+            { lines: noteLines, font: bodyFont, lineH: unit * 1.08, kind: 'note' }
+          ];
 
-        let maxLineMeasured = 0;
-        let totalTextHeight = 0;
-        lineBlocks.forEach((blk) => {
-          if (blk.lines.length === 0) return;
-          ctx.font = blk.font;
-          blk.lines.forEach((ln) => {
-            maxLineMeasured = Math.max(maxLineMeasured, ctx.measureText(ln).width);
+          let maxLineMeasured = 0;
+          let totalTextHeight = 0;
+          let nonEmptyCount = 0;
+
+          blocks.forEach((blk) => {
+            if (blk.lines.length === 0) return;
+            nonEmptyCount++;
+            ctx.font = blk.font;
+            blk.lines.forEach((ln) => {
+              maxLineMeasured = Math.max(maxLineMeasured, ctx.measureText(ln).width);
+            });
+            totalTextHeight += blk.lines.length * blk.lineH;
           });
-          totalTextHeight += blk.lines.length * blk.lineH + unit * 0.14;
-        });
 
+          if (nonEmptyCount > 1) {
+            totalTextHeight += (nonEmptyCount - 1) * (unit * 0.14);
+          }
+
+          return { lineBlocks: blocks, maxLineMeasured, totalTextHeight };
+        }
+
+        const iconGap = showIcon ? unit * 0.85 : 0;
+        const maxIconSize = showIcon ? Math.max(unit * 3.4, (maxCardWidth - padX * 2 - iconGap) * 0.42) : 0;
+
+        // Pass 1: estimate square size, then match 1:1 square height to text top-to-bottom
+        let iconSize = showIcon ? Math.min(maxIconSize, unit * 4.8) : 0;
+        let layout = buildTextLayout(maxCardWidth - padX * 2 - iconSize - iconGap);
+
+        if (showIcon) {
+          const matchedSize = Math.min(maxIconSize, Math.max(unit * 2.5, layout.totalTextHeight - unit * 0.12));
+          if (Math.abs(matchedSize - iconSize) > 1) {
+            iconSize = matchedSize;
+            layout = buildTextLayout(maxCardWidth - padX * 2 - iconSize - iconGap);
+            iconSize = Math.min(maxIconSize, Math.max(unit * 2.5, layout.totalTextHeight - unit * 0.12));
+          }
+        }
+
+        const { lineBlocks, maxLineMeasured, totalTextHeight } = layout;
         const contentHeight = Math.max(iconSize, totalTextHeight);
         const cardW = isBanner
           ? w - outerMargin * 2
@@ -1792,7 +2073,21 @@
         ctx.restore();
 
         if (showIcon) {
-          drawPinBadge(ctx, boxX + padX, boxY + (cardH - iconSize) / 2, iconSize);
+          const iconX = boxX + padX;
+          const iconY = boxY + (cardH - iconSize) / 2;
+
+          if (iconMode === 'pin') {
+            drawPinBadge(ctx, iconX, iconY, iconSize);
+          } else if (iconMode === 'logo') {
+            drawGeoStampLogo(ctx, iconX, iconY, iconSize);
+          } else {
+            // "auto" or "minimap"
+            if (hasValidCoords) {
+              drawMiniMapBadge(ctx, iconX, iconY, iconSize, lat, lng, miniMapStyle);
+            } else {
+              drawGeoStampLogo(ctx, iconX, iconY, iconSize);
+            }
+          }
         }
 
         const textX = boxX + padX + iconSize + iconGap;
@@ -1834,6 +2129,7 @@
       [
         placeNameInput, addressTextInput, dateInput, timeInput, customNoteInput,
         stampPositionSelect, stampThemeSelect, stampScaleSelect, coordFormatSelect,
+        iconModeSelect, miniMapStyleSelect,
         showCoordsCheck, showDateCheck, showTimeCheck, showIconCheck
       ].forEach((el) => {
         el.addEventListener('input', renderStamp);
