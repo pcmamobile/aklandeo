@@ -5,149 +5,492 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
   <title>Project Details</title>
   
-  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;800;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
   
   <!-- JWT Generation Library for Google Service Account Auth -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jsrsasign/10.5.27/jsrsasign-all-min.js"></script>
 
   <style>
     :root {
-      /* Lively Pastel Palette */
-      --pastel-pink: #ffb3ba;
-      --pastel-pink-dark: #e68c98;
-      --pastel-orange: #ffdfba;
-      --pastel-orange-dark: #e6bd8c;
-      --pastel-yellow: #fff3ba;
-      --pastel-yellow-dark: #e6d88c;
-      --pastel-green: #baffc9;
-      --pastel-green-dark: #8ce6a3;
-      --pastel-blue: #bae1ff;
-      --pastel-blue-dark: #8abce6;
-      --pastel-purple: #e2cbff;
-      --pastel-purple-dark: #c0a3e6;
+      /* Vibrant & Modern Pastel Palette */
+      --pastel-pink: #ffb3c6;
+      --pastel-pink-dark: #e67e9a;
+      --pastel-orange: #ffd8a8;
+      --pastel-orange-dark: #e6ad6c;
+      --pastel-yellow: #fff0a6;
+      --pastel-yellow-dark: #e0c85c;
+      --pastel-green: #b2f7cb;
+      --pastel-green-dark: #6ad996;
+      --pastel-blue: #a5d8ff;
+      --pastel-blue-dark: #6bb3eb;
+      --pastel-purple: #d8b4fe;
+      --pastel-purple-dark: #a87be6;
+      --pastel-coral: #ffc2d4;
+      --pastel-coral-dark: #e5809f;
       
-      /* DPWH Pastel Colors for Containers */
-      --dpwh-pastel-orange: rgba(255, 231, 204, 0.95);
-      --dpwh-pastel-blue: rgba(204, 228, 255, 0.95);
+      /* Frosted Vibrant Surfaces */
+      --dpwh-pastel-orange: rgba(255, 236, 214, 0.90);
+      --dpwh-pastel-blue: rgba(214, 234, 255, 0.90);
+      --card-glass: linear-gradient(135deg, rgba(255, 240, 224, 0.92), rgba(220, 238, 255, 0.92));
+      --card-border: rgba(255, 255, 255, 0.95);
+      --card-shadow: 0 14px 32px rgba(30, 41, 59, 0.14), 0 4px 0 rgba(203, 213, 225, 0.85);
       
-      --pcma-ink: #334155;
-      --pcma-ring: rgba(0,0,0,.08);
+      --pcma-ink: #1e293b;
+      --pcma-muted: #475569;
       --footer-h: 85px;
     }
 
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
     body { 
       font-family: 'Nunito', sans-serif; 
       margin: 0; 
-      background: linear-gradient(135deg, #a18cd1 0%, #fbc2eb 50%, #8ec5fc 100%); 
+      background:
+        radial-gradient(circle at 12% 18%, rgba(255, 255, 255, 0.35) 0%, transparent 38%),
+        radial-gradient(circle at 88% 12%, rgba(254, 240, 138, 0.38) 0%, transparent 35%),
+        radial-gradient(circle at 80% 85%, rgba(167, 243, 208, 0.35) 0%, transparent 40%),
+        linear-gradient(135deg, #8b5cf6 0%, #ec4899 48%, #38bdf8 100%);
       background-attachment: fixed;
       color: var(--pcma-ink); 
       overflow-x: hidden;
+      min-height: 100vh;
     }
     
     @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
-    @keyframes pulse-glow { 0%, 100% { transform: scale(1); filter: drop-shadow(0 4px 6px rgba(0,0,0,0.1)); } 50% { transform: scale(1.08); filter: drop-shadow(0 8px 12px rgba(255, 215, 0, 0.4)); } }
+    @keyframes pulse-glow { 0%, 100% { transform: scale(1); filter: drop-shadow(0 4px 6px rgba(0,0,0,0.12)); } 50% { transform: scale(1.08); filter: drop-shadow(0 8px 14px rgba(255, 215, 0, 0.45)); } }
     @keyframes candy-stripe { from { background-position: 0 0; } to { background-position: 40px 0; } }
-    @keyframes popIn { 0% { transform: scale(0.8) translateY(20px); opacity: 0; } 100% { transform: scale(1) translateY(0); opacity: 1; } }
+    @keyframes popIn { 0% { transform: scale(0.85) translateY(18px); opacity: 0; } 100% { transform: scale(1) translateY(0); opacity: 1; } }
     @keyframes spin { 100% { transform: rotate(360deg); } }
 
-    /* Header */
+    /* Modern Sticky Header */
     .pcma-modal-top {
-      position: sticky; top: 0; z-index: 50; display: flex; align-items: center; justify-content: center; gap: 8px;
-      background: linear-gradient(135deg, var(--pastel-purple), var(--pastel-blue)); color: #fff;
-      min-height: 50px; padding: 10px; border-bottom: 3px solid var(--pastel-purple-dark); box-shadow: 0 6px 15px rgba(192, 163, 230, 0.25);
+      position: sticky; top: 0; z-index: 50;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      background: linear-gradient(135deg, rgba(139, 92, 246, 0.88), rgba(59, 130, 246, 0.88));
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      color: #fff;
+      min-height: 56px; padding: 10px 14px;
+      border-bottom: 2px solid rgba(255, 255, 255, 0.55);
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.18);
     }
     .pcma-modal-top > :not(.pcma-modal-top-cid):not(.view-toggle-btn):not(.back-btn):not(.refresh-btn) { display: none !important; }
-    .back-btn { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); background: rgba(255,255,255,0.1); border: 2px solid rgba(255,255,255,0.5); border-radius: 8px; color: white; width: 34px; height: 34px; padding: 4px; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s; }
-    .back-btn:hover { background: rgba(255,255,255,0.3); border-color: white; transform: translateY(-50%) scale(1.05); }
-    .back-btn:active { transform: translateY(-50%) scale(0.95); }
+
+    .back-btn, .refresh-btn, .view-toggle-btn {
+      position: absolute; top: 50%; transform: translateY(-50%);
+      background: rgba(255, 255, 255, 0.2);
+      border: 2px solid rgba(255, 255, 255, 0.65);
+      border-radius: 12px;
+      color: #ffffff;
+      width: 36px; height: 36px; padding: 5px;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
+      transition: all 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .back-btn { left: 12px; }
+    .refresh-btn { right: 56px; }
+    .view-toggle-btn { right: 12px; }
+
+    .back-btn:hover, .refresh-btn:hover, .view-toggle-btn:hover {
+      background: rgba(255, 255, 255, 0.35);
+      border-color: #ffffff;
+      transform: translateY(-50%) scale(1.07);
+    }
+    .back-btn:active, .refresh-btn:active, .view-toggle-btn:active {
+      transform: translateY(-50%) scale(0.94);
+    }
     .back-btn svg { width: 22px; height: 22px; }
-
-    .pcma-modal-top-cid { flex: 1; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 900; color: #fff; line-height: 1; font-size: 1.4rem; letter-spacing: 1px; text-shadow: 0 2px 0 var(--pastel-purple-dark), 0 4px 8px rgba(0,0,0,0.2); }
-    
-    .view-toggle-btn { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); background: rgba(255,255,255,0.1); border: 2px solid rgba(255,255,255,0.5); border-radius: 8px; color: white; width: 34px; height: 34px; padding: 4px; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s; }
-    .view-toggle-btn:hover { background: rgba(255,255,255,0.3); border-color: white; transform: translateY(-50%) scale(1.05); }
-    .view-toggle-btn:active { transform: translateY(-50%) scale(0.95); }
-
-    /* Refresh Button */
-    .refresh-btn { position: absolute; right: 54px; top: 50%; transform: translateY(-50%); background: rgba(255,255,255,0.1); border: 2px solid rgba(255,255,255,0.5); border-radius: 8px; color: white; width: 34px; height: 34px; padding: 4px; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s; }
-    .refresh-btn:hover { background: rgba(255,255,255,0.3); border-color: white; transform: translateY(-50%) scale(1.05); }
-    .refresh-btn:active { transform: translateY(-50%) scale(0.95); }
     .refresh-btn svg { width: 20px; height: 20px; transition: transform 0.3s; }
     .refresh-btn svg.spin { animation: spin 1s linear infinite; }
 
-    /* Layout */
-    #pcmaModalBody { flex: 1 1 auto; overflow: auto; padding-bottom: calc(var(--footer-h) + 10px); }
-    #pcmaModalContent { display: flex; flex-direction: column; gap: 12px; padding: 12px 8px; max-width: 1100px; margin: 0 auto; }
-    
-    /* Primary Data Grid */
-    .pcma-primary { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; background: linear-gradient(135deg, var(--dpwh-pastel-orange), var(--dpwh-pastel-blue)); backdrop-filter: blur(5px); border: 3px solid #ffffff; border-radius: 20px; box-shadow: 0 8px 20px rgba(0,0,0,0.12), 0 4px 0 #cbd5e1; padding: 8px; }
-    .pcma-primary-col { background: rgba(255, 255, 255, 0.6); border: 2px solid #ffffff; border-radius: 14px; padding: 6px; display: flex; flex-direction: column; gap: 4px; box-shadow: inset 0 2px 5px rgba(0,0,0,0.02); }
-    .pcma-primary-row { display: flex; align-items: stretch; gap: 4px; }
-    .pcma-primary-label { flex: 0 0 65px; font-size: 0.6rem; font-weight: 900; color: #475569; text-transform: uppercase; letter-spacing: 0px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-align: center; line-height: 1.1; }
-    
-    .icon-3d-wrapper { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 8px; background: linear-gradient(135deg, #ffffff, #e2e8f0); box-shadow: 0 4px 6px rgba(0,0,0,0.1), 0 3px 0 #cbd5e1; border: 2px solid #fff; font-size: 13px; flex-shrink: 0; }
-    .pcma-primary-value { flex: 1; background: #ffffff; border-radius: 10px; padding: 4px 8px; font-weight: 600; font-size: 0.8rem; color: #1e293b; word-break: break-word; border: 2px solid #e2e8f0; box-shadow: 0 2px 0 #e2e8f0; display: flex; align-items: center; }
-    .pcma-status { background: linear-gradient(135deg, var(--pastel-orange), var(--pastel-pink)); color: #9f1225; border-color: var(--pastel-pink-dark); box-shadow: 0 2px 0 var(--pastel-pink-dark); text-transform: uppercase; font-weight: 800; justify-content: center; text-align: center; }
+    .pcma-modal-top-cid {
+      flex: 1; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      font-weight: 900; color: #ffffff; line-height: 1; font-size: 1.45rem; letter-spacing: 1.2px;
+      padding: 0 92px;
+      text-shadow: 0 2px 0 rgba(76, 29, 149, 0.45), 0 6px 14px rgba(15, 23, 42, 0.25);
+    }
 
-    /* Hero Image */
-    .pcma-hero { width: 100%; border-radius: 20px; overflow: hidden; background: #e2e8f0; border: 3px solid #fff; box-shadow: 0 8px 20px rgba(0,0,0,0.1), 0 4px 0 #cbd5e1; position: relative; display: flex; justify-content: center; align-items: center; }
-    .pcma-hero img { width: 100%; height: auto; max-height: 500px; object-fit: contain; display: block; }
+    /* Layout */
+    #pcmaModalBody { flex: 1 1 auto; overflow: auto; padding-bottom: calc(var(--footer-h) + 14px); }
+    #pcmaModalContent { display: flex; flex-direction: column; gap: 14px; padding: 14px 10px; max-width: 1100px; margin: 0 auto; }
+
+    /* Shared Section Card Shell */
+    .pcma-primary, .pcma-billing-card, .pcma-doc-card, .pcma-team, .pcma-scurve-card {
+      background: var(--card-glass);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 3px solid var(--card-border);
+      border-radius: 24px;
+      box-shadow: var(--card-shadow);
+    }
+
+    .pcma-doc-card {
+      padding: 14px 12px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .doc-code-pill {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 900;
+      border: 1.5px solid #ffffff;
+      white-space: nowrap;
+    }
+    .doc-pill-vo { background: linear-gradient(135deg, #f3e8ff, #e9d5ff); color: #6b21a8; box-shadow: 0 2px 0 #d8b4fe; }
+    .doc-pill-wso { background: linear-gradient(135deg, #fee2e2, #fecaca); color: #b91c1c; box-shadow: 0 2px 0 #fca5a5; }
+    .doc-pill-wro { background: linear-gradient(135deg, #dcfce7, #bbf7d0); color: #15803d; box-shadow: 0 2px 0 #86efac; }
+    .doc-pill-cte { background: linear-gradient(135deg, #ccfbf1, #99f6e4); color: #0f766e; box-shadow: 0 2px 0 #5eead4; }
+
+    .doc-days-pill {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #ffedd5, #fed7aa);
+      border: 1.5px solid #ffffff;
+      box-shadow: 0 2px 0 #fdba74;
+      color: #c2410c;
+      font-size: 0.74rem;
+      font-weight: 900;
+      white-space: nowrap;
+    }
+
+    .doc-rev-expiry {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #fef2f2, #fee2e2);
+      border: 1.5px solid #ffffff;
+      box-shadow: 0 2px 0 #fecaca;
+      color: #b91c1c;
+      font-size: 0.74rem;
+      font-weight: 900;
+      white-space: nowrap;
+    }
+
+    .doc-badge-highlight {
+      display: inline-block;
+      background: #fef08a;
+      color: #854d0e;
+      padding: 1px 6px;
+      border-radius: 6px;
+      font-weight: 900;
+      font-size: 0.75rem;
+      border: 1px solid #fde047;
+      white-space: nowrap;
+      margin: 0 2px;
+    }
+
+    .scope-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .scope-item {
+      background: rgba(255, 255, 255, 0.92);
+      border: 2px solid #ffffff;
+      border-radius: 16px;
+      padding: 10px 12px;
+      box-shadow: inset 0 2px 5px rgba(15, 23, 42, 0.03), 0 4px 12px rgba(15, 23, 42, 0.06);
+    }
+    .scope-label {
+      display: inline-block;
+      font-size: 0.68rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+      border: 1.5px solid #ffffff;
+    }
+    .scope-label-orig { background: linear-gradient(135deg, #ffedd5, #fed7aa); color: #9a3412; box-shadow: 0 2px 0 #fdba74; }
+    .scope-label-rev { background: linear-gradient(135deg, #e0f2fe, #bae6fd); color: #0369a1; box-shadow: 0 2px 0 #7dd3fc; }
+    .scope-text {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #1e293b;
+      line-height: 1.45;
+      word-break: break-word;
+    }
+
+    .section-card-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 2px dashed rgba(255, 255, 255, 0.9);
+      padding-bottom: 10px;
+      margin-bottom: 10px;
+    }
+
+    .section-card-title {
+      font-weight: 900;
+      color: #1e293b;
+      font-size: 0.98rem;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .section-count-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.85);
+      border: 1.5px solid #ffffff;
+      color: #475569;
+      font-size: 0.72rem;
+      font-weight: 900;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+    }
 
     /* Action Buttons */
-    .pcma-action-buttons { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 12px; width: 100%; }
-    .modal-btn-3d { padding: 10px 14px; border-radius: 16px; font-size: 0.9rem; border: none; cursor: pointer; font-weight: 900; display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 12px; text-transform: uppercase; text-align: left; letter-spacing: 0.5px; font-family: 'Nunito', sans-serif; line-height: 1.2; transition: all 0.1s cubic-bezier(0.34, 1.56, 0.64, 1); position: relative; }
-    .modal-btn-3d span { z-index: 2; text-shadow: 0 2px 2px rgba(255,255,255,0.4); flex: 1; }
-    .modal-btn-3d svg { width: 38px; height: 38px; z-index: 2; flex-shrink: 0; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.15)); }
+    .pcma-action-buttons { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; width: 100%; }
+    .modal-btn-3d {
+      padding: 11px 14px; border-radius: 18px; font-size: 0.88rem; border: none; cursor: pointer;
+      font-weight: 900; display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 11px;
+      text-transform: uppercase; text-align: left; letter-spacing: 0.5px; font-family: 'Nunito', sans-serif; line-height: 1.18;
+      transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.14s ease, filter 0.14s ease;
+      position: relative; overflow: hidden;
+    }
+    .modal-btn-3d::before {
+      content: ''; position: absolute; inset: 0 0 52% 0;
+      background: linear-gradient(180deg, rgba(255,255,255,0.45), rgba(255,255,255,0.02));
+      pointer-events: none;
+    }
+    .modal-btn-3d:hover { filter: brightness(1.03); transform: translateY(-2px); }
+    .modal-btn-3d span { z-index: 2; text-shadow: 0 1px 1px rgba(255,255,255,0.55); flex: 1; }
+    .modal-btn-3d svg { width: 38px; height: 38px; z-index: 2; flex-shrink: 0; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.16)); }
     
-    .btn-docs-3d { background: linear-gradient(145deg, var(--pastel-yellow), #ffeb85); color: #8a7300; border: 2px solid #e6d88c; box-shadow: 0 6px 0 #d4c570, 0 10px 15px rgba(212, 197, 112, 0.3); }
-    .btn-docs-3d:active { transform: translateY(6px); box-shadow: 0 0 0 #d4c570, 0 4px 8px rgba(212, 197, 112, 0.3); }
+    .btn-docs-3d { background: linear-gradient(145deg, var(--pastel-yellow), #ffe066); color: #785a00; border: 2px solid #fff3bf; box-shadow: 0 6px 0 #d4b84a, 0 12px 20px rgba(212, 184, 74, 0.35); }
+    .btn-docs-3d:active { transform: translateY(6px); box-shadow: 0 0 0 #d4b84a, 0 4px 8px rgba(212, 184, 74, 0.3); }
     .btn-docs-3d svg { animation: float 3s ease-in-out infinite; }
 
-    .btn-upload-3d { background: linear-gradient(145deg, var(--pastel-blue), #9ecef5); color: #00569f; border: 2px solid #8abce6; box-shadow: 0 6px 0 #73aada, 0 10px 15px rgba(115, 170, 218, 0.3); }
-    .btn-upload-3d:active { transform: translateY(6px); box-shadow: 0 0 0 #73aada, 0 4px 8px rgba(115, 170, 218, 0.3); }
+    .btn-upload-3d { background: linear-gradient(145deg, var(--pastel-blue), #74c0fc); color: #0b4f8a; border: 2px solid #e7f5ff; box-shadow: 0 6px 0 #4dabf7, 0 12px 20px rgba(77, 171, 247, 0.35); }
+    .btn-upload-3d:active { transform: translateY(6px); box-shadow: 0 0 0 #4dabf7, 0 4px 8px rgba(77, 171, 247, 0.3); }
     .btn-upload-3d svg { animation: float 3.5s ease-in-out infinite 0.5s; }
 
-    .btn-swa-3d { background: linear-gradient(145deg, var(--pastel-green), #9cf5b6); color: #005c24; border: 2px solid #8ce6a3; box-shadow: 0 6px 0 #6bd687, 0 10px 15px rgba(107, 214, 135, 0.3); }
-    .btn-swa-3d:active { transform: translateY(6px); box-shadow: 0 0 0 #6bd687, 0 4px 8px rgba(107, 214, 135, 0.3); }
+    .btn-swa-3d { background: linear-gradient(145deg, var(--pastel-green), #8ce99a); color: #0b5e28; border: 2px solid #ebfbee; box-shadow: 0 6px 0 #51cf66, 0 12px 20px rgba(81, 207, 102, 0.35); }
+    .btn-swa-3d:active { transform: translateY(6px); box-shadow: 0 0 0 #51cf66, 0 4px 8px rgba(81, 207, 102, 0.3); }
     .btn-swa-3d svg { animation: float 3s ease-in-out infinite 0.2s; }
 
-    .btn-portal-3d { background: linear-gradient(145deg, var(--pastel-purple), #d4b3ff); color: #4a148c; border: 2px solid var(--pastel-purple-dark); box-shadow: 0 6px 0 #a375d6, 0 10px 15px rgba(163, 117, 214, 0.3); }
-    .btn-portal-3d:active { transform: translateY(6px); box-shadow: 0 0 0 #a375d6, 0 4px 8px rgba(163, 117, 214, 0.3); }
+    .btn-portal-3d { background: linear-gradient(145deg, var(--pastel-purple), #c084fc); color: #4c1d95; border: 2px solid #f3e8ff; box-shadow: 0 6px 0 #9333ea, 0 12px 20px rgba(147, 51, 234, 0.30); }
+    .btn-portal-3d:active { transform: translateY(6px); box-shadow: 0 0 0 #9333ea, 0 4px 8px rgba(147, 51, 234, 0.28); }
     .btn-portal-3d svg { animation: float 3.2s ease-in-out infinite 0.3s; }
 
-    /* Mini Progress Bars */
-    .pcma-mini-bars { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; background: linear-gradient(135deg, var(--dpwh-pastel-orange), var(--dpwh-pastel-blue)); padding: 10px; border-radius: 20px; box-shadow: 0 6px 15px rgba(0,0,0,0.1), 0 4px 0 #cbd5e1; border: 3px solid #ffffff; backdrop-filter: blur(5px);}
-    .pcma-mini-row { display: flex; align-items: center; gap: 8px; }
-    .pcma-mini-label { width: 90px; text-align: left; font-weight: 900; color: #475569; font-size: 0.75rem; text-transform: uppercase; display: flex; align-items: center; gap: 4px; }
-    .pcma-mini-bar { flex: 1; height: 22px; background: #0f172a; border-radius: 999px; overflow: hidden; box-shadow: inset 0 3px 6px rgba(0,0,0,0.8); border: 2px solid rgba(255,255,255,0.7); }
-    .pcma-mini-fill { height: 100%; width: 0%; display: flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 900; color: #fff; transition: width 1s cubic-bezier(0.34, 1.56, 0.64, 1); white-space: nowrap; padding: 0 8px; border-radius: 999px; min-width: 65px; background-image: linear-gradient(45deg, rgba(255,255,255,0.3) 25%, transparent 25%, transparent 50%, rgba(255,255,255,0.3) 50%, rgba(255,255,255,0.3) 75%, transparent 75%, transparent); background-size: 20px 20px; animation: candy-stripe 1s linear infinite; text-shadow: 0 1px 2px rgba(0,0,0,0.8); }
+    /* Hero Image */
+    .pcma-hero {
+      width: 100%; border-radius: 24px; overflow: hidden;
+      background: rgba(255, 255, 255, 0.7);
+      border: 3px solid #ffffff;
+      box-shadow: var(--card-shadow);
+      position: relative; display: flex; justify-content: center; align-items: center;
+    }
+    .pcma-hero img { width: 100%; height: auto; max-height: 500px; object-fit: contain; display: block; }
 
-    .pcma-progress { margin-top: 4px; }
-    .pcma-progress-label { font-weight: 900; color: #1e293b; margin-bottom: 4px; font-size: 0.9rem; text-align: center; text-transform: uppercase; letter-spacing: 0.5px;}
-    .pcma-progress-bar { width: 100%; background: #0f172a; border-radius: 16px; height: 28px; overflow: hidden; box-shadow: inset 0 3px 8px rgba(0,0,0,0.8); border: 2px solid rgba(255,255,255,0.7); }
-    .pcma-progress-fill { height: 100%; border-radius: 14px; text-align: center; line-height: 24px; font-weight: 900; color: #fff; font-size: 0.9rem; width: 0%; transition: width 1.2s cubic-bezier(0.34, 1.56, 0.64, 1); white-space: nowrap; min-width: 65px; background-image: linear-gradient(45deg, rgba(255,255,255,0.3) 25%, transparent 25%, transparent 50%, rgba(255,255,255,0.3) 50%, rgba(255,255,255,0.3) 75%, transparent 75%, transparent); background-size: 25px 25px; animation: candy-stripe 1s linear infinite; text-shadow: 0 1px 3px rgba(0,0,0,0.8); }
-
-    /* Team Section */
-    .pcma-team { background: linear-gradient(135deg, var(--dpwh-pastel-orange), var(--dpwh-pastel-blue)); border: 3px solid #ffffff; border-radius: 20px; padding: 10px; margin-top: 4px; box-shadow: 0 6px 15px rgba(0,0,0,0.1), 0 4px 0 #cbd5e1; backdrop-filter: blur(5px); }
-    .pcma-team-label { font-weight: 900; color: #334155; display: block; margin-bottom: 8px; font-size: 0.85rem; text-transform: uppercase; text-align: center; letter-spacing: 0.5px;}
-    .team-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
-    .team-member { display: flex; flex-direction: row; align-items: center; justify-content: center; padding: 4px 10px; border-radius: 50px; border: 2px solid; background: #fff; transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1); cursor: default; gap: 6px; }
-    .team-member:hover { transform: translateY(-2px); }
-    .team-role { font-size: 0.6rem; font-weight: 900; text-transform: uppercase; padding: 2px 6px; border-radius: 999px; color: #fff; text-shadow: 0 1px 1px rgba(0,0,0,0.2); }
-    .team-name { font-size: 0.75rem; font-weight: 800; color: #1e293b; white-space: nowrap;}
+    /* Primary Data Grid */
+    .pcma-primary { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; padding: 10px; }
+    .pcma-primary-col { background: rgba(255, 255, 255, 0.68); border: 2px solid #ffffff; border-radius: 16px; padding: 8px; display: flex; flex-direction: column; gap: 6px; box-shadow: inset 0 2px 6px rgba(15, 23, 42, 0.03); }
+    .pcma-col-header {
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 4px 10px; margin-bottom: 2px; border-radius: 10px;
+      font-size: 0.7rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.6px;
+      color: #1e293b; border: 1.5px solid #ffffff;
+      box-shadow: 0 2px 4px rgba(15, 23, 42, 0.06);
+    }
+    .pcma-primary-row { display: flex; align-items: stretch; gap: 6px; }
+    .pcma-primary-label { flex: 0 0 68px; font-size: 0.62rem; font-weight: 900; color: #475569; text-transform: uppercase; letter-spacing: 0.2px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-align: center; line-height: 1.1; }
+    
+    .icon-3d-wrapper { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 10px; background: linear-gradient(145deg, #ffffff, #e2e8f0); box-shadow: 0 4px 8px rgba(15, 23, 42, 0.1), 0 2px 0 #cbd5e1; border: 2px solid #ffffff; font-size: 13px; flex-shrink: 0; }
+    .pcma-primary-value { flex: 1; background: #ffffff; border-radius: 12px; padding: 6px 10px; font-weight: 700; font-size: 0.82rem; color: #0f172a; word-break: break-word; border: 2px solid #e2e8f0; box-shadow: 0 2px 0 #e2e8f0; display: flex; align-items: center; }
+    .pcma-status { background: linear-gradient(135deg, var(--pastel-orange), var(--pastel-pink)); color: #881337; border-color: #ffffff; box-shadow: 0 3px 0 var(--pastel-pink-dark); text-transform: uppercase; font-weight: 900; justify-content: center; text-align: center; letter-spacing: 0.4px; }
 
     /* =========================================================
-       NEW: VIBRANT 3D S-CURVE SECTION STYLES
+       VIBRANT 3D BILLING HISTORY CARD (ABOVE THE TEAM)
+       ========================================================= */
+    .pcma-billing-card {
+      padding: 14px 12px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .billing-table-wrap {
+      background: rgba(255, 255, 255, 0.92);
+      border: 2px solid #ffffff;
+      border-radius: 18px;
+      overflow-x: auto;
+      box-shadow: inset 0 2px 6px rgba(15, 23, 42, 0.04), 0 6px 16px rgba(15, 23, 42, 0.08);
+    }
+
+    .billing-history-table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 0.84rem;
+    }
+
+    .billing-history-table thead th {
+      padding: 10px 12px;
+      font-size: 0.72rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: #475569;
+      background: linear-gradient(180deg, #fff7ed, #ffedd5);
+      border-bottom: 2px solid #fed7aa;
+      white-space: nowrap;
+    }
+
+    .billing-history-table thead th:nth-child(2),
+    .billing-history-table thead th:nth-child(3),
+    .billing-history-table thead th:nth-child(5) {
+      text-align: center;
+    }
+
+    .billing-history-table tbody tr {
+      border-bottom: 1.5px dashed rgba(203, 213, 225, 0.75);
+      transition: background 0.15s ease;
+    }
+
+    .billing-history-table tbody tr:nth-child(even) {
+      background: rgba(248, 250, 252, 0.85);
+    }
+
+    .billing-history-table tbody tr:hover {
+      background: rgba(255, 243, 186, 0.38);
+    }
+
+    .billing-history-table tbody tr:last-child {
+      border-bottom: none;
+    }
+
+    .billing-history-table tbody td {
+      padding: 10px 12px;
+      vertical-align: middle;
+      color: #1e293b;
+      font-weight: 700;
+    }
+
+    .billing-amt-cell {
+      font-weight: 900 !important;
+      color: #0f172a !important;
+      white-space: nowrap;
+    }
+
+    .billing-amt-tag {
+      display: inline-block;
+      font-size: 0.66rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      color: #64748b;
+      margin-right: 4px;
+    }
+
+    .billing-date-cell {
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .billing-bdate-pill {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #faf5ff, #f3e8ff);
+      border: 1.5px solid #ffffff;
+      box-shadow: 0 2px 0 #e9d5ff;
+      color: #6b21a8;
+      font-size: 0.74rem;
+      font-weight: 900;
+    }
+
+    .billing-date-pill {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #eff6ff, #dbeafe);
+      border: 1.5px solid #ffffff;
+      box-shadow: 0 2px 0 #bfdbfe;
+      color: #1d4ed8;
+      font-size: 0.74rem;
+      font-weight: 900;
+    }
+
+    .billing-date-empty {
+      display: inline-block;
+      color: #94a3b8;
+      font-size: 0.9rem;
+      font-weight: 900;
+    }
+
+    .billing-remarks-cell {
+      font-size: 0.82rem;
+      line-height: 1.3;
+      word-break: break-word;
+    }
+
+    .billing-status-cell {
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .billing-status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.35px;
+      border: 1.5px solid #ffffff;
+    }
+
+    .billing-status-paid {
+      background: linear-gradient(135deg, #bbf7d0, #6ee7b7);
+      color: #064e3b;
+      box-shadow: 0 2px 0 #34d399, 0 4px 8px rgba(16, 185, 129, 0.22);
+    }
+
+    .billing-status-pending {
+      background: linear-gradient(135deg, #fde68a, #fdba74);
+      color: #7c2d12;
+      box-shadow: 0 2px 0 #fb923c, 0 4px 8px rgba(249, 115, 22, 0.22);
+    }
+
+    .billing-empty-state {
+      text-align: center;
+      padding: 22px 14px;
+      background: rgba(255, 255, 255, 0.72);
+      border: 2px dashed #ffffff;
+      border-radius: 16px;
+      color: #64748b;
+      font-weight: 800;
+      font-size: 0.85rem;
+    }
+
+    /* Team Section */
+    .pcma-team { padding: 14px 12px; }
+    .pcma-team-label { font-weight: 900; color: #1e293b; display: flex; align-items: center; justify-content: center; gap: 6px; margin-bottom: 10px; font-size: 0.9rem; text-transform: uppercase; text-align: center; letter-spacing: 0.7px;}
+    .team-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+    .team-member { display: flex; flex-direction: row; align-items: center; justify-content: center; padding: 5px 12px; border-radius: 999px; border: 2px solid; background: rgba(255,255,255,0.95); transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1); cursor: default; gap: 7px; }
+    .team-member:hover { transform: translateY(-2px); }
+    .team-role { font-size: 0.62rem; font-weight: 900; text-transform: uppercase; padding: 2px 7px; border-radius: 999px; color: #fff; text-shadow: 0 1px 1px rgba(0,0,0,0.15); }
+    .team-name { font-size: 0.78rem; font-weight: 800; color: #0f172a; white-space: nowrap; }
+
+    /* =========================================================
+       VIBRANT 3D S-CURVE SECTION STYLES
        ========================================================= */
     .pcma-scurve-card {
-      background: linear-gradient(135deg, var(--dpwh-pastel-orange), var(--dpwh-pastel-blue));
-      border: 3px solid #ffffff;
-      border-radius: 20px;
-      padding: 14px 10px;
-      margin-top: 6px;
-      box-shadow: 0 8px 20px rgba(0,0,0,0.12), 0 4px 0 #cbd5e1;
-      backdrop-filter: blur(5px);
+      padding: 14px 12px;
       display: flex;
       flex-direction: column;
       gap: 10px;
@@ -160,7 +503,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      border-bottom: 2px dashed rgba(255, 255, 255, 0.8);
+      border-bottom: 2px dashed rgba(255, 255, 255, 0.9);
       padding-bottom: 8px;
     }
     
@@ -169,7 +512,7 @@
       color: #1e293b;
       font-size: 0.95rem;
       text-transform: uppercase;
-      letter-spacing: 0.5px;
+      letter-spacing: 0.6px;
       display: flex;
       align-items: center;
       gap: 6px;
@@ -183,14 +526,14 @@
     }
 
     .scurve-chip {
-      padding: 3px 8px;
-      border-radius: 10px;
-      font-size: 0.7rem;
+      padding: 4px 9px;
+      border-radius: 12px;
+      font-size: 0.72rem;
       font-weight: 900;
       display: flex;
       align-items: center;
       gap: 4px;
-      box-shadow: 0 2px 4px rgba(0,0,0,0.08), 0 2px 0 rgba(0,0,0,0.05);
+      box-shadow: 0 2px 5px rgba(0,0,0,0.08), 0 2px 0 rgba(0,0,0,0.06);
       border: 1.5px solid #fff;
     }
     .scurve-chip-sched { background: #e0f2fe; color: #0284c7; }
@@ -215,11 +558,11 @@
       font-weight: 800;
       color: #334155;
       cursor: pointer;
-      padding: 3px 10px;
-      border-radius: 12px;
-      background: rgba(255, 255, 255, 0.7);
+      padding: 4px 11px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.8);
       border: 1.5px solid #ffffff;
-      box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+      box-shadow: 0 2px 5px rgba(0,0,0,0.06);
       transition: all 0.15s ease;
       user-select: none;
     }
@@ -230,10 +573,10 @@
     /* Chart Canvas Container */
     .scurve-graph-container {
       width: 100%;
-      background: #ffffff;
-      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.96);
+      border-radius: 18px;
       border: 2px solid #ffffff;
-      box-shadow: inset 0 2px 6px rgba(0,0,0,0.05), 0 4px 10px rgba(0,0,0,0.08);
+      box-shadow: inset 0 2px 6px rgba(0,0,0,0.04), 0 6px 14px rgba(0,0,0,0.08);
       position: relative;
       overflow: hidden;
       padding: 6px 4px 2px;
@@ -264,18 +607,6 @@
       transform: translate(-50%, -115%);
       min-width: 130px;
     }
-    .scurve-tooltip-title {
-      font-weight: 900;
-      font-size: 0.8rem;
-      color: #38bdf8;
-      border-bottom: 1px solid rgba(255,255,255,0.2);
-      padding-bottom: 3px;
-      margin-bottom: 4px;
-      text-transform: uppercase;
-      text-align: center;
-    }
-    .scurve-tooltip-row { display: flex; justify-content: space-between; gap: 8px; margin: 2px 0; }
-    .scurve-tooltip-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 4px; }
 
     /* Status Notifications inside Graph */
     .scurve-event-banner {
@@ -291,9 +622,9 @@
     .banner-suspension { background: #fff1f2; border: 1.5px solid #fecdd3; color: #be123c; }
     .banner-terminated { background: #fef2f2; border: 1.5px solid #fca5a5; color: #991b1b; }
 
-    /* Loading Shimmer inside Curve */
+    /* Loading Shimmer */
     .scurve-loading {
-      min-height: 220px;
+      min-height: 180px;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -306,47 +637,65 @@
     .scurve-loading svg { animation: spin 1s linear infinite; width: 28px; height: 28px; color: #0284c7; }
 
     /* Photos Grid */
-    #pcmaModalPhotos { padding: 0 8px 80px; max-width: 1100px; margin: 0 auto; }
-    .photo-section-title { font-weight: 900; font-size: 1rem; color: #1e293b; padding: 8px 0; border-bottom: 3px solid rgba(255,255,255,0.5); margin: 15px 0 10px; text-transform: uppercase; letter-spacing: 1px; text-align: center; }
+    #pcmaModalPhotos { padding: 0 10px 80px; max-width: 1100px; margin: 0 auto; }
+    .photo-section-title {
+      font-weight: 900; font-size: 0.95rem; color: #ffffff;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.22);
+      border: 1.5px solid rgba(255, 255, 255, 0.45);
+      margin: 16px auto 12px;
+      width: fit-content;
+      text-transform: uppercase; letter-spacing: 1px; text-align: center;
+      text-shadow: 0 1px 3px rgba(0,0,0,0.25);
+    }
     .pcma-photo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
-    .pcma-photo-card { display: flex; flex-direction: column; background: linear-gradient(135deg, var(--dpwh-pastel-orange), var(--dpwh-pastel-blue)); border: 3px solid #ffffff; border-radius: 18px; padding: 10px; box-shadow: 0 8px 15px rgba(0,0,0,0.1), 0 4px 0 #cbd5e1; transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1); backdrop-filter: blur(5px); }
-    .pcma-photo-card:hover { transform: translateY(-4px); border-color: var(--pastel-blue-dark); box-shadow: 0 12px 20px rgba(0,0,0,0.15), 0 4px 0 var(--pastel-blue-dark); }
+    .pcma-photo-card {
+      display: flex; flex-direction: column;
+      background: var(--card-glass);
+      border: 3px solid #ffffff;
+      border-radius: 20px; padding: 10px;
+      box-shadow: var(--card-shadow);
+      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.2s ease;
+      backdrop-filter: blur(6px);
+    }
+    .pcma-photo-card:hover { transform: translateY(-4px); border-color: var(--pastel-blue-dark); }
     
-    .pcma-photo-card img { width: 100%; height: auto; object-fit: contain; border-radius: 12px; margin-bottom: 10px; background: rgba(255,255,255,0.5); cursor: pointer; border: 2px solid #ffffff; }
-    .pcma-photo-card img:hover { opacity: 0.9; }
+    .pcma-photo-card img { width: 100%; height: auto; object-fit: contain; border-radius: 14px; margin-bottom: 10px; background: rgba(255,255,255,0.6); cursor: pointer; border: 2px solid #ffffff; }
+    .pcma-photo-card img:hover { opacity: 0.92; }
     
     .pcma-photo-set-btns { display: flex; flex-direction: row; gap: 6px; width: 100%; justify-content: center; }
-    .action-btn-3d { flex: 1; padding: 6px; border: 2px solid; border-radius: 10px; font-size: 0.6rem; font-weight: 900; cursor: pointer; color: #fff; display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 4px; text-transform: uppercase; transition: all 0.1s; font-family: 'Nunito', sans-serif; text-shadow: 0 1px 2px rgba(0,0,0,0.2); }
-    .action-btn-3d svg { width: 12px; height: 12px; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.2)); }
+    .action-btn-3d { flex: 1; padding: 7px 6px; border: 2px solid; border-radius: 12px; font-size: 0.62rem; font-weight: 900; cursor: pointer; color: #fff; display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 4px; text-transform: uppercase; transition: all 0.1s; font-family: 'Nunito', sans-serif; text-shadow: 0 1px 2px rgba(0,0,0,0.15); }
+    .action-btn-3d svg { width: 13px; height: 13px; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.18)); }
     .action-btn-3d:active { transform: translateY(3px); box-shadow: 0 0 0 !important; }
     
     .btn-mini-icon { background: linear-gradient(135deg, var(--pastel-purple), #b388ff); border-color: var(--pastel-purple-dark); box-shadow: 0 3px 0 var(--pastel-purple-dark); color: #4a148c; text-shadow: 0 1px 1px rgba(255,255,255,0.5); }
     .btn-mini-icon svg { animation: float 2.5s ease-in-out infinite; }
 
-    .btn-main-photo { background: linear-gradient(135deg, var(--pastel-orange), #ffb74d); border-color: var(--pastel-orange-dark); box-shadow: 0 3px 0 var(--pastel-orange-dark); color: #995c00; text-shadow: 0 1px 1px rgba(255,255,255,0.5); }
+    .btn-main-photo { background: linear-gradient(135deg, var(--pastel-orange), #ffb74d); border-color: var(--pastel-orange-dark); box-shadow: 0 3px 0 var(--pastel-orange-dark); color: #8c4a00; text-shadow: 0 1px 1px rgba(255,255,255,0.5); }
     .btn-main-photo svg { animation: pulse-glow 2s infinite; }
 
     /* Custom 3D Confirm Modal */
-    .confirm-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.4); backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; z-index: 100; }
-    .confirm-modal-3d { background: #fff; border: 3px solid #e2e8f0; border-radius: 20px; padding: 20px; max-width: 300px; width: 90%; text-align: center; box-shadow: 0 15px 30px rgba(0,0,0,0.2), 0 6px 0 #cbd5e1; animation: popIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); }
-    .confirm-msg { font-size: 0.95rem; font-weight: 900; color: #1e293b; margin-bottom: 15px; text-transform: uppercase; letter-spacing: 0.5px;}
+    .confirm-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.45); backdrop-filter: blur(6px); display: none; align-items: center; justify-content: center; z-index: 100; }
+    .confirm-modal-3d { background: var(--card-glass); border: 3px solid #ffffff; border-radius: 24px; padding: 22px; max-width: 310px; width: 90%; text-align: center; box-shadow: 0 20px 40px rgba(0,0,0,0.25), 0 6px 0 #cbd5e1; animation: popIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); }
+    .confirm-msg { font-size: 0.95rem; font-weight: 900; color: #1e293b; margin-bottom: 16px; text-transform: uppercase; letter-spacing: 0.5px;}
     .confirm-btns { display: flex; gap: 10px; justify-content: center; }
-    .confirm-btn-yes, .confirm-btn-no { flex: 1; padding: 8px; border-radius: 12px; font-weight: 900; border: none; cursor: pointer; font-family: 'Nunito', sans-serif; text-transform: uppercase; font-size: 0.75rem; transition: all 0.1s; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,0.2); }
-    .confirm-btn-yes { background: linear-gradient(135deg, var(--pastel-green), #6bd687); border: 2px solid var(--pastel-green-dark); box-shadow: 0 3px 0 var(--pastel-green-dark); color: #004d1a; }
-    .confirm-btn-no { background: linear-gradient(135deg, var(--pastel-pink), #ff8c99); border: 2px solid var(--pastel-pink-dark); box-shadow: 0 3px 0 var(--pastel-pink-dark); color: #660011; }
-    .confirm-btn-yes:active { transform: translateY(3px); box-shadow: 0 0 0 !important; }
-    .confirm-btn-no:active { transform: translateY(3px); box-shadow: 0 0 0 !important; }
+    .confirm-btn-yes, .confirm-btn-no { flex: 1; padding: 9px; border-radius: 14px; font-weight: 900; border: none; cursor: pointer; font-family: 'Nunito', sans-serif; text-transform: uppercase; font-size: 0.78rem; transition: all 0.1s; color: #fff; text-shadow: 0 1px 1px rgba(255,255,255,0.4); }
+    .confirm-btn-yes { background: linear-gradient(135deg, var(--pastel-green), #6bd687); border: 2px solid #ffffff; box-shadow: 0 4px 0 var(--pastel-green-dark); color: #004d1a; }
+    .confirm-btn-no { background: linear-gradient(135deg, var(--pastel-pink), #ff8c99); border: 2px solid #ffffff; box-shadow: 0 4px 0 var(--pastel-pink-dark); color: #660011; }
+    .confirm-btn-yes:active { transform: translateY(4px); box-shadow: 0 0 0 !important; }
+    .confirm-btn-no:active { transform: translateY(4px); box-shadow: 0 0 0 !important; }
 
     /* Performance Optimizations */
     body.is-mobile-view .pcma-photo-grid { grid-template-columns: 1fr; }
     body.is-mobile-view .pcma-action-buttons { gap: 8px; }
-    body.is-mobile-view .modal-btn-3d { padding: 8px 10px; font-size: 0.75rem; gap: 8px; border-radius: 12px; }
+    body.is-mobile-view .modal-btn-3d { padding: 9px 10px; font-size: 0.76rem; gap: 8px; border-radius: 14px; }
     body.is-mobile-view .modal-btn-3d svg { width: 28px; height: 28px; }
-    body.is-mobile-view .pcma-mini-label { width: 80px; font-size: 0.65rem; }
-    body.is-mobile-view * { backdrop-filter: none !important; }
-    body.is-mobile-view .pcma-mini-fill, body.is-mobile-view .pcma-progress-fill { animation: none !important; box-shadow: none !important; }
-    body.is-mobile-view .pcma-mini-bar, body.is-mobile-view .pcma-progress-bar { box-shadow: inset 0 2px 4px rgba(0,0,0,0.5) !important; background: #1e293b !important; }
+    body.is-mobile-view * { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
     body.is-mobile-view .btn-docs-3d svg, body.is-mobile-view .btn-upload-3d svg, body.is-mobile-view .btn-swa-3d svg, body.is-mobile-view .btn-portal-3d svg, body.is-mobile-view .btn-mini-icon svg, body.is-mobile-view .btn-main-photo svg { animation: none !important; }
+    body.is-mobile-view .billing-history-table { font-size: 0.74rem; }
+    body.is-mobile-view .billing-history-table thead th,
+    body.is-mobile-view .billing-history-table tbody td { padding: 8px 6px; }
   </style>
 </head>
 <body>
@@ -453,7 +802,7 @@
     const GAS_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbwE2zVf654nTieExX174j6eTPG5-BaVINGQIszgfe5sLvDvJARL-u2k0vQk_DlYukExNg/exec";
 
     // =========================================================
-    // GOOGLE SHEETS API & SWA DATA ENGINE
+    // GOOGLE SHEETS API & SWA / BILLING DATA ENGINE
     // =========================================================
     const SWA_API_CONFIG = {
         SPREADSHEET_ID: "1LSYLZ7tfSeVupQMPsCOHG4SlnzPQqOAIe03QI1qRMr8",
@@ -506,6 +855,10 @@
 
     let swaCachedData = null;
     let swaCacheTime = 0;
+    let billingCachedValues = null;
+    let billingCacheTime = 0;
+    let docsExtraCachedData = null;
+    let docsExtraCacheTime = 0;
 
     async function fetchSwaRawData(force = false) {
       if (!force && swaCachedData && (Date.now() - swaCacheTime < 120000)) {
@@ -532,6 +885,925 @@
       }
     }
 
+    async function fetchBillingRawData(force = false) {
+      if (!force && billingCachedValues && (Date.now() - billingCacheTime < 120000)) {
+        return billingCachedValues;
+      }
+      try {
+        const token = await GoogleSheetsAPI.getAuthToken();
+        const url = `https://sheets.googleapis.com/v4/spreadsheets/${SWA_API_CONFIG.SPREADSHEET_ID}/values/'BILLING'!A1:ZZ5000`;
+        const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+        if (!res.ok) throw new Error("Failed to fetch BILLING sheet values");
+        const json = await res.json();
+        billingCachedValues = json.values || [];
+        billingCacheTime = Date.now();
+        return billingCachedValues;
+      } catch (e) {
+        console.error("Billing Fetch error:", e);
+        return null;
+      }
+    }
+
+    const BILLING_MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+    function formatBillingCurrency(num) {
+      if (num === null || num === undefined || isNaN(num)) return '0.00';
+      return new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(num);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function parseBillingDateInfo(rawStr) {
+      const s = String(rawStr || '').trim();
+      if (!s || s === '-') return { text: '-', time: null };
+
+      const isoMatch = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+      if (isoMatch) {
+        const y = parseInt(isoMatch[1], 10);
+        const m = parseInt(isoMatch[2], 10) - 1;
+        const d = parseInt(isoMatch[3], 10);
+        if (m >= 0 && m < 12) {
+          return {
+            text: `${BILLING_MONTHS_SHORT[m]} ${d}, ${y}`,
+            time: new Date(y, m, d).getTime()
+          };
+        }
+      }
+
+      const parsed = new Date(s);
+      if (isNaN(parsed.getTime())) return { text: s, time: null };
+      return {
+        text: `${BILLING_MONTHS_SHORT[parsed.getMonth()]} ${parsed.getDate()}, ${parsed.getFullYear()}`,
+        time: new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate()).getTime()
+      };
+    }
+
+    function extractProjectBillingHistory(bValues, contractId) {
+      if (!bValues || bValues.length < 4 || !contractId) return [];
+      const billHeader = bValues[2] || [];
+      const cleanHeaders = billHeader.map(h => String(h || '').toUpperCase().replace(/[\s\-_]/g, ''));
+      let billContractColIndex = cleanHeaders.findIndex(h => h.includes('CONTRACTID') || h === 'CONTRACT' || h.includes('CONTRACT'));
+      if (billContractColIndex === -1) billContractColIndex = 0;
+
+      const billingOrdinals = ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th", "10th"];
+      const bills = [];
+
+      for (let r = 3; r < bValues.length; r++) {
+        const row = bValues[r] || [];
+        const rowCid = row[billContractColIndex] ? String(row[billContractColIndex]).trim() : '';
+        if (!rowCid || rowCid.toLowerCase() !== contractId.toLowerCase()) continue;
+
+        billingOrdinals.forEach((ordinal, ordinalIdx) => {
+          let amountColIndex = -1;
+          let remarksColIndex = -1;
+
+          for (let j = 0; j < billHeader.length; j++) {
+            const h = String(billHeader[j] || '').toUpperCase().trim();
+            if (h === `${ordinal.toUpperCase()} BILLING`) amountColIndex = j;
+            if (h === `${ordinal.toUpperCase()} BILLING REMARKS`) remarksColIndex = j;
+          }
+
+          if (amountColIndex === -1) return;
+
+          const amountText = String(row[amountColIndex] || '').trim();
+          const remarksText = remarksColIndex >= 0 ? String(row[remarksColIndex] || '').trim() : '';
+          if (!amountText && !remarksText) return;
+
+          const parsedAmount = parseFloat(amountText.replace(/[^0-9.-]+/g, '')) || 0;
+          if (parsedAmount <= 0) return;
+
+          let cleanedRemarks = '-';
+          let actualIsPaid = false;
+          let billingDateText = '-';
+          let datePaidText = '-';
+          let paidTime = null;
+
+          if (remarksText) {
+            const remarkParts = remarksText.split('|').map(p => p.trim());
+
+            // Index 0 = Billing Date (formatted e.g. Sep 2, 2026)
+            if (remarkParts.length > 0 && remarkParts[0]) {
+              billingDateText = parseBillingDateInfo(remarkParts[0]).text;
+            }
+
+            // Index 12 = Paid Status (Yes / No)
+            if (remarkParts.length > 12) {
+              const paidFlag = remarkParts[12].toLowerCase();
+              if (paidFlag === 'yes') actualIsPaid = true;
+              else if (paidFlag === 'no') actualIsPaid = false;
+            }
+
+            // Index 13 = Date Paid (only shown if Paid and present; otherwise '-')
+            if (actualIsPaid && remarkParts.length > 13 && remarkParts[13]) {
+              const paidInfo = parseBillingDateInfo(remarkParts[13]);
+              datePaidText = paidInfo.text;
+              paidTime = paidInfo.time;
+            }
+
+            if (remarkParts.length > 5) {
+              const bStatus = remarkParts[2] || '';
+              const bNumber = remarkParts[4] || '';
+              const bPercent = remarkParts[5] || '';
+              const built = [];
+              if (bNumber) built.push(bNumber);
+              if (bStatus) built.push(bStatus);
+              cleanedRemarks = built.join(' ').trim();
+              if (bPercent) {
+                const pctDisplay = bPercent.includes('%') ? bPercent : `${bPercent}%`;
+                cleanedRemarks = cleanedRemarks ? `${cleanedRemarks} - ${pctDisplay}` : pctDisplay;
+              }
+              if (!cleanedRemarks) cleanedRemarks = '-';
+            } else if (remarkParts.length >= 3) {
+              cleanedRemarks = remarkParts[2];
+            } else if (remarkParts.length > 0) {
+              cleanedRemarks = remarkParts[remarkParts.length - 1];
+            }
+
+            if (!cleanedRemarks) cleanedRemarks = '-';
+          }
+
+          bills.push({
+            ordinalIdx,
+            amount: parsedAmount,
+            remarks: cleanedRemarks,
+            isPaid: actualIsPaid,
+            billingDateText,
+            datePaidText,
+            paidTime
+          });
+        });
+      }
+
+      // Paid billings first (chronological by Date Paid), then unpaid/on-process billings below (1st, 2nd, 3rd...)
+      bills.sort((a, b) => {
+        if (a.isPaid !== b.isPaid) return a.isPaid ? -1 : 1;
+        if (a.isPaid && b.isPaid) {
+          const tA = a.paidTime !== null ? a.paidTime : Number.MAX_SAFE_INTEGER;
+          const tB = b.paidTime !== null ? b.paidTime : Number.MAX_SAFE_INTEGER;
+          if (tA !== tB) return tA - tB;
+        }
+        return a.ordinalIdx - b.ordinalIdx;
+      });
+
+      return bills;
+    }
+
+    async function loadAndRenderBillingSection(contractId, containerEl, forceFetch = false) {
+      if (!contractId) {
+        containerEl.innerHTML = `
+          <div class="section-card-header">
+            <div class="section-card-title"><span class="icon-3d-wrapper">💳</span><span>Billing History</span></div>
+          </div>
+          <div class="billing-empty-state">No contract ID provided.</div>`;
+        return;
+      }
+
+      const bValues = await fetchBillingRawData(forceFetch);
+      if (!bValues) {
+        containerEl.innerHTML = `
+          <div class="section-card-header">
+            <div class="section-card-title"><span class="icon-3d-wrapper">💳</span><span>Billing History</span></div>
+          </div>
+          <div class="billing-empty-state">Unable to connect to Billing spreadsheet database.</div>`;
+        return;
+      }
+
+      const bills = extractProjectBillingHistory(bValues, contractId);
+      const countText = `${bills.length} ${bills.length === 1 ? 'record' : 'records'}`;
+
+      if (bills.length === 0) {
+        containerEl.innerHTML = `
+          <div class="section-card-header">
+            <div class="section-card-title"><span class="icon-3d-wrapper">💳</span><span>Billing History</span></div>
+            <span class="section-count-pill">0 records</span>
+          </div>
+          <div class="billing-empty-state">No billing records found for this project yet.</div>`;
+        return;
+      }
+
+      const rowsHtml = bills.map(bill => {
+        const billingDateHtml = bill.billingDateText !== '-'
+          ? `<span class="billing-bdate-pill">${escapeHtml(bill.billingDateText)}</span>`
+          : `<span class="billing-date-empty">-</span>`;
+
+        const datePaidHtml = bill.datePaidText !== '-'
+          ? `<span class="billing-date-pill">${escapeHtml(bill.datePaidText)}</span>`
+          : `<span class="billing-date-empty">-</span>`;
+
+        const statusBadge = bill.isPaid
+          ? `<span class="billing-status-badge billing-status-paid">
+               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+               Paid
+             </span>`
+          : `<span class="billing-status-badge billing-status-pending">
+               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+               On-process
+             </span>`;
+
+        return `
+          <tr>
+            <td class="billing-amt-cell"><span class="billing-amt-tag">Billing :</span>₱ ${formatBillingCurrency(bill.amount)}</td>
+            <td class="billing-date-cell">${billingDateHtml}</td>
+            <td class="billing-date-cell">${datePaidHtml}</td>
+            <td class="billing-remarks-cell">${escapeHtml(bill.remarks)}</td>
+            <td class="billing-status-cell">${statusBadge}</td>
+          </tr>
+        `;
+      }).join('');
+
+      containerEl.innerHTML = `
+        <div class="section-card-header">
+          <div class="section-card-title"><span class="icon-3d-wrapper">💳</span><span>Billing History</span></div>
+          <span class="section-count-pill">${countText}</span>
+        </div>
+        <div class="billing-table-wrap">
+          <table class="billing-history-table">
+            <thead>
+              <tr>
+                <th>Amount</th>
+                <th>Billing Date</th>
+                <th>Date Paid</th>
+                <th>Remarks</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>
+      `;
+    }
+
+async function fetchDocsExtraRawData(force = false) {
+      if (!force && docsExtraCachedData && (Date.now() - docsExtraCacheTime < 120000)) {
+        return docsExtraCachedData;
+      }
+      try {
+        const token = await GoogleSheetsAPI.getAuthToken();
+        const rVo = encodeURIComponent("VO!A1:ZZ5000");
+        const rWso = encodeURIComponent("'WSO/WRO/CTE'!A1:ZZ5000");
+        const rDesc = encodeURIComponent("DESCRIPTION!A1:ZZ5000");
+        const rPdo = encodeURIComponent("PDO!A1:ZZ5000");
+        const rDate = encodeURIComponent("DATE!A1:ZZ5000");
+        const url = `https://sheets.googleapis.com/v4/spreadsheets/${SWA_API_CONFIG.SPREADSHEET_ID}/values:batchGet?ranges=${rVo}&ranges=${rWso}&ranges=${rDesc}&ranges=${rPdo}&ranges=${rDate}`;
+        const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+        if (!res.ok) throw new Error("Failed to fetch ProjectDocs extra sheets");
+        const json = await res.json();
+        const vRanges = json.valueRanges || [];
+        docsExtraCachedData = {
+          voValues:   (vRanges[0] && vRanges[0].values) ? vRanges[0].values : [],
+          wsoValues:  (vRanges[1] && vRanges[1].values) ? vRanges[1].values : [],
+          descValues: (vRanges[2] && vRanges[2].values) ? vRanges[2].values : [],
+          pdoValues:  (vRanges[3] && vRanges[3].values) ? vRanges[3].values : [],
+          dateValues: (vRanges[4] && vRanges[4].values) ? vRanges[4].values : []
+        };
+        docsExtraCacheTime = Date.now();
+        return docsExtraCachedData;
+      } catch (e) {
+        console.error("ProjectDocs extra fetch error:", e);
+        return null;
+      }
+    }
+
+    function pdNormalizeHeader(text) {
+      return (text || "").toString().replace(/\s+/g, " ").trim().toUpperCase();
+    }
+
+    function pdFindExactColumn(headerRow, target) {
+      const t = pdNormalizeHeader(target);
+      for (let i = 0; i < headerRow.length; i++) {
+        if (pdNormalizeHeader(headerRow[i]) === t) return i;
+      }
+      return -1;
+    }
+
+    function pdFindFirstExistingColumn(header, candidates) {
+      for (let c of candidates) {
+        const idx = pdFindExactColumn(header, c);
+        if (idx >= 0) return idx;
+      }
+      return -1;
+    }
+
+    function pdFindContractRow(values, contractId) {
+      if (!values || values.length < 3 || !contractId) return { header: null, row: null, rowIndex: -1 };
+      const header = values[2] || [];
+      const target = String(contractId).trim().toLowerCase();
+      for (let r = 3; r < values.length; r++) {
+        const row = values[r] || [];
+        for (let c = 0; c < row.length; c++) {
+          if (row[c] != null && String(row[c]).trim().toLowerCase() === target) {
+            return { header, row, rowIndex: r };
+          }
+        }
+      }
+      return { header, row: null, rowIndex: -1 };
+    }
+
+    function pdMonthNameToNumber(name) {
+      if (!name) return 0;
+      const key = name.toString().trim().slice(0, 3).toUpperCase();
+      const map = { JAN:1, FEB:2, MAR:3, APR:4, MAY:5, JUN:6, JUL:7, AUG:8, SEP:9, SEPT:9, OCT:10, NOV:11, DEC:12 };
+      return map[key] || 0;
+    }
+
+    function pdParseDateFromCell(value) {
+      if (!value) return null;
+      const str = String(value).trim();
+      if (!str) return null;
+      const d = new Date(str);
+      return !isNaN(d.getTime()) ? d : null;
+    }
+
+    function pdFormatDateShort(d) {
+      if (!(d instanceof Date) || isNaN(d.getTime())) return "";
+      const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      return months[d.getMonth()] + " " + d.getDate() + ", " + d.getFullYear();
+    }
+
+    function pdAddDays(date, days) {
+      if (!(date instanceof Date) || isNaN(date.getTime())) return null;
+      const n = parseInt(days, 10);
+      if (!Number.isFinite(n)) return null;
+      const d = new Date(date.getTime());
+      d.setDate(d.getDate() + n);
+      return d;
+    }
+
+    function pdParseDaysValue(value) {
+      if (value == null) return null;
+      const m = String(value).match(/-?\d+/);
+      return m ? (Number.isFinite(parseInt(m[0], 10)) ? parseInt(m[0], 10) : null) : null;
+    }
+
+    function pdDeriveCteBaseDateFromRemarks(remarks, header, row) {
+      if (!remarks) return null;
+      const txt = String(remarks);
+
+      const wsoMatch = txt.match(/WSO\s*(?:No\.?\s*)?(\d+)/i);
+      if (wsoMatch && Number.isFinite(parseInt(wsoMatch[1], 10))) {
+        const wroIdx = pdFindExactColumn(header, "WRO" + parseInt(wsoMatch[1], 10) + " Date");
+        if (wroIdx >= 0 && row[wroIdx]) { const d = pdParseDateFromCell(row[wroIdx]); if (d) return d; }
+      }
+
+      const voMatch = txt.match(/VO\s*(\d+)/i);
+      if (voMatch && Number.isFinite(parseInt(voMatch[1], 10))) {
+        const voIdx = pdFindExactColumn(header, "VO" + parseInt(voMatch[1], 10) + " Date");
+        if (voIdx >= 0 && row[voIdx]) { const d = pdParseDateFromCell(row[voIdx]); if (d) return d; }
+      }
+
+      const monthMatch = txt.match(/month of\s+([A-Za-z]+)\s+(\d{4})/i);
+      if (monthMatch) {
+        const mNum = pdMonthNameToNumber(monthMatch[1]);
+        const year = parseInt(monthMatch[2], 10);
+        if (mNum && year) {
+          const d = new Date(year, mNum, 0);
+          if (!isNaN(d.getTime())) return d;
+        }
+      }
+      return pdParseDateFromCell(txt);
+    }
+
+    function buildModalVoRows(values, contractId) {
+      if (!values || !values.length) return [];
+      const { header, row } = pdFindContractRow(values, contractId);
+      if (!header || !row) return [];
+      const rows = [];
+      for (let i = 1; i <= 5; i++) {
+        const label = "VO" + i;
+        const amountIdx = pdFindExactColumn(header, label);
+        const daysIdx = pdFindExactColumn(header, label + " Additional Days");
+        const remarksIdx = pdFindExactColumn(header, label + " Remarks");
+        const amount = amountIdx >= 0 ? (row[amountIdx] || "").toString().trim() : "";
+        const days = daysIdx >= 0 ? (row[daysIdx] || "").toString().trim() : "";
+        const remarks = remarksIdx >= 0 ? (row[remarksIdx] || "").toString().trim() : "";
+        if (amount || days || remarks) rows.push({ label, amount, days, remarks });
+      }
+      return rows;
+    }
+
+    function buildModalWsoAndCteRows(values, contractId) {
+      if (!values || !values.length) return { wsoRows: [], cteRows: [] };
+      const { header, row } = pdFindContractRow(values, contractId);
+      if (!header || !row) return { wsoRows: [], cteRows: [] };
+      const wsoRows = [];
+      const cteEntries = [];
+
+      for (let i = 1; i <= 4; i++) {
+        const wsoDateIdx = pdFindExactColumn(header, "WSO" + i + " Date");
+        const wsoReasonIdx = pdFindExactColumn(header, "WSO" + i + " Reason");
+        const cwsoDateIdx = pdFindExactColumn(header, "CWSO" + i + "a Date");
+        const wroDateIdx = pdFindExactColumn(header, "WRO" + i + " Date");
+
+        const wsoDate = wsoDateIdx >= 0 ? row[wsoDateIdx] || "" : "";
+        const wsoReason = wsoReasonIdx >= 0 ? row[wsoReasonIdx] || "" : "";
+        if (wsoDate || wsoReason) wsoRows.push({ code: "WSO" + i, date: wsoDate, reason: wsoReason || "" });
+
+        const cwsoDate = cwsoDateIdx >= 0 ? row[cwsoDateIdx] || "" : "";
+        if (cwsoDate) wsoRows.push({ code: "CWSO" + i + "a", date: cwsoDate, reason: "Continuing Suspension" });
+
+        const wroDate = wroDateIdx >= 0 ? row[wroDateIdx] || "" : "";
+        if (wroDate) wsoRows.push({ code: "WRO" + i, date: wroDate, reason: "Resolved" });
+      }
+
+      for (let i = 1; i <= 20; i++) {
+        const label = "CTE" + i;
+        const daysIdx = pdFindExactColumn(header, label);
+        const remarksIdx = pdFindExactColumn(header, label + " Remarks");
+        const daysRaw = daysIdx >= 0 ? row[daysIdx] || "" : "";
+        const remarks = remarksIdx >= 0 ? row[remarksIdx] || "" : "";
+
+        if ((daysRaw && String(daysRaw).trim() !== "") || (remarks && String(remarks).trim() !== "")) {
+          const baseDate = pdDeriveCteBaseDateFromRemarks(remarks, header, row);
+          cteEntries.push({ code: label, daysRaw, remarks, baseDate });
+        }
+      }
+
+      for (let i = 1; i <= 5; i++) {
+        const code = "VO" + i;
+        const dateIdx = pdFindExactColumn(header, code + " Date");
+        const daysIdx = pdFindFirstExistingColumn(header, [code + " Additional Days", code + " Days", code]);
+        const remarksIdx = pdFindExactColumn(header, code + " Remarks");
+
+        const dateVal = dateIdx >= 0 ? (row[dateIdx] || "").toString().trim() : "";
+        const daysRaw = daysIdx >= 0 ? (row[daysIdx] || "").toString().trim() : "";
+        const remarks = remarksIdx >= 0 ? (row[remarksIdx] || "").toString().trim() : "";
+
+        if (dateVal || daysRaw || remarks) {
+          cteEntries.push({ code, daysRaw, remarks, baseDate: pdParseDateFromCell(dateVal) });
+        }
+      }
+
+      const origExpiryIdx = pdFindFirstExistingColumn(header, ["Orig. Expiry", "Orig Expiry", "Original Expiry", "Original Expiry Date"]);
+      const origExpiryDate = origExpiryIdx >= 0 ? pdParseDateFromCell(row[origExpiryIdx]) : null;
+
+      const sortedEntries = cteEntries.map((e, idx) => ({ ...e, _idx: idx })).sort((a, b) => {
+        if (!a.baseDate && !b.baseDate) return a._idx - b._idx;
+        if (!a.baseDate) return 1;
+        if (!b.baseDate) return -1;
+        return a.baseDate - b.baseDate;
+      });
+
+      const cteRows = [];
+      let prevRevExpiry = origExpiryDate;
+
+      sortedEntries.forEach((entry) => {
+        const { code, daysRaw, remarks, baseDate } = entry;
+        const daysNum = pdParseDaysValue(daysRaw);
+        let revExpiryObj = null;
+
+        if (prevRevExpiry && Number.isFinite(daysNum)) {
+          revExpiryObj = pdAddDays(prevRevExpiry, daysNum);
+          prevRevExpiry = revExpiryObj;
+        } else if (!prevRevExpiry && baseDate && Number.isFinite(daysNum)) {
+          revExpiryObj = pdAddDays(baseDate, daysNum);
+          prevRevExpiry = revExpiryObj;
+        }
+        cteRows.push({
+          code,
+          date: baseDate ? pdFormatDateShort(baseDate) : "",
+          days: daysRaw || "",
+          remarks: remarks || "",
+          revExpiryDate: revExpiryObj ? pdFormatDateShort(revExpiryObj) : ""
+        });
+      });
+
+      return { wsoRows, cteRows };
+    }
+
+    function buildModalDescriptionInfo(values, contractId) {
+      if (!values || !values.length) return null;
+      const { header, row } = pdFindContractRow(values, contractId);
+      if (!header || !row) return null;
+      const originalIdx = pdFindExactColumn(header, "Original");
+      const revisedIdx = pdFindExactColumn(header, "Revised");
+
+      const original = originalIdx >= 0 ? (row[originalIdx] || "").toString().trim() : "";
+      const revised = revisedIdx >= 0 ? (row[revisedIdx] || "").toString().trim() : "";
+
+      const cleanOrig = original && original !== "-" ? original : "";
+      const cleanRev = revised && revised !== "-" ? revised : "";
+      if (!cleanOrig && !cleanRev) return null;
+
+      return { original: cleanOrig, revised: cleanRev };
+    }
+
+    function renderModalVoCard(voRows, cardEl) {
+      if (!voRows || !voRows.length) {
+        cardEl.style.display = 'none';
+        cardEl.innerHTML = '';
+        return;
+      }
+
+      const rowsHtml = voRows.map(r => {
+        const rawAmt = String(r.amount || '').replace(/₱/g, '').trim();
+        const amtHtml = (rawAmt && rawAmt !== '-')
+          ? `₱ ${escapeHtml(rawAmt)}`
+          : `<span class="billing-date-empty">-</span>`;
+
+        const rawDays = String(r.days || '').trim();
+        const daysHtml = (rawDays && rawDays !== '-')
+          ? `<span class="doc-days-pill">${escapeHtml(rawDays)}</span>`
+          : `<span class="billing-date-empty">-</span>`;
+
+        const remarksStr = (r.remarks && String(r.remarks).trim() !== '') ? r.remarks.trim() : '-';
+
+        return `
+          <tr>
+            <td><span class="doc-code-pill doc-pill-vo">${escapeHtml(r.label || '-')}</span></td>
+            <td class="billing-amt-cell">${amtHtml}</td>
+            <td class="billing-date-cell">${daysHtml}</td>
+            <td class="billing-remarks-cell">${escapeHtml(remarksStr)}</td>
+          </tr>
+        `;
+      }).join('');
+
+      cardEl.innerHTML = `
+        <div class="section-card-header">
+          <div class="section-card-title"><span class="icon-3d-wrapper">🔁</span><span>Variation Order (VO)</span></div>
+          <span class="section-count-pill">${voRows.length} ${voRows.length === 1 ? 'record' : 'records'}</span>
+        </div>
+        <div class="billing-table-wrap">
+          <table class="billing-history-table">
+            <thead>
+              <tr>
+                <th>VO</th>
+                <th>Amount</th>
+                <th>(+) Days</th>
+                <th>Remarks</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>
+      `;
+      cardEl.style.display = 'block';
+    }
+
+    function renderModalWsoCard(wsoRows, cardEl) {
+      if (!wsoRows || !wsoRows.length) {
+        cardEl.style.display = 'none';
+        cardEl.innerHTML = '';
+        return;
+      }
+
+      const rowsHtml = wsoRows.map(r => {
+        const codeStr = String(r.code || '-');
+        const pillClass = codeStr.toUpperCase().startsWith('WRO') ? 'doc-pill-wro' : 'doc-pill-wso';
+        const dateFormatted = r.date ? parseBillingDateInfo(r.date).text : '-';
+        const dateHtml = dateFormatted !== '-'
+          ? `<span class="billing-bdate-pill">${escapeHtml(dateFormatted)}</span>`
+          : `<span class="billing-date-empty">-</span>`;
+        const reasonStr = (r.reason && String(r.reason).trim() !== '') ? r.reason.trim() : '-';
+
+        return `
+          <tr>
+            <td><span class="doc-code-pill ${pillClass}">${escapeHtml(codeStr)}</span></td>
+            <td class="billing-date-cell">${dateHtml}</td>
+            <td class="billing-remarks-cell">${escapeHtml(reasonStr)}</td>
+          </tr>
+        `;
+      }).join('');
+
+      cardEl.innerHTML = `
+        <div class="section-card-header">
+          <div class="section-card-title"><span class="icon-3d-wrapper">⏸️</span><span>Suspension Order</span></div>
+          <span class="section-count-pill">${wsoRows.length} ${wsoRows.length === 1 ? 'record' : 'records'}</span>
+        </div>
+        <div class="billing-table-wrap">
+          <table class="billing-history-table">
+            <thead>
+              <tr>
+                <th>Code</th>
+                <th>Date</th>
+                <th>Reason</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>
+      `;
+      cardEl.style.display = 'block';
+    }
+
+    function renderModalCteCard(cteRows, cardEl) {
+      if (!cteRows || !cteRows.length) {
+        cardEl.style.display = 'none';
+        cardEl.innerHTML = '';
+        return;
+      }
+
+      const rowsHtml = cteRows.map(r => {
+        const codeStr = String(r.code || '-').trim();
+        const isVo = /^vo\d+$/i.test(codeStr);
+        const pillClass = isVo ? 'doc-pill-vo' : 'doc-pill-cte';
+
+        const daysMatch = r.days ? String(r.days).match(/-?\d+/) : null;
+        const daysDisplay = daysMatch ? parseInt(daysMatch[0], 10).toString() : (r.days ? String(r.days).trim() : '-');
+        const daysHtml = (daysDisplay && daysDisplay !== '-')
+          ? `<span class="doc-days-pill">${escapeHtml(daysDisplay)}</span>`
+          : `<span class="billing-date-empty">-</span>`;
+
+        const dateHtml = (r.date && r.date !== '-')
+          ? `<span class="billing-bdate-pill">${escapeHtml(r.date)}</span>`
+          : `<span class="billing-date-empty">-</span>`;
+
+        const revExpHtml = (r.revExpiryDate && r.revExpiryDate !== '-')
+          ? `<span class="doc-rev-expiry">${escapeHtml(r.revExpiryDate)}</span>`
+          : `<span class="billing-date-empty">-</span>`;
+
+        let remarksDisplay = isVo ? ("due to " + codeStr.toUpperCase()) : (r.remarks || "-");
+        let remarksHtml = '-';
+        if (remarksDisplay && String(remarksDisplay).trim() !== '' && remarksDisplay !== '-') {
+          remarksHtml = escapeHtml(remarksDisplay).replace(
+            /(WSO\s+No\.?\s*\d+|VO\s*\d+|WSO\s*\d+)/gi,
+            '<span class="doc-badge-highlight">$1</span>'
+          );
+        }
+
+        return `
+          <tr>
+            <td><span class="doc-code-pill ${pillClass}">${escapeHtml(codeStr)}</span></td>
+            <td class="billing-date-cell">${dateHtml}</td>
+            <td class="billing-date-cell">${daysHtml}</td>
+            <td class="billing-date-cell">${revExpHtml}</td>
+            <td class="billing-remarks-cell">${remarksHtml}</td>
+          </tr>
+        `;
+      }).join('');
+
+      cardEl.innerHTML = `
+        <div class="section-card-header">
+          <div class="section-card-title"><span class="icon-3d-wrapper">⏱️</span><span>Time Extension (CTE)</span></div>
+          <span class="section-count-pill">${cteRows.length} ${cteRows.length === 1 ? 'record' : 'records'}</span>
+        </div>
+        <div class="billing-table-wrap">
+          <table class="billing-history-table">
+            <thead>
+              <tr>
+                <th>CTE</th>
+                <th>Date</th>
+                <th>(+) Days</th>
+                <th>Rev. Expiry</th>
+                <th>Remarks</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>
+      `;
+      cardEl.style.display = 'block';
+    }
+
+    function renderModalScopeCard(descInfo, cardEl) {
+      if (!descInfo || (!descInfo.original && !descInfo.revised)) {
+        cardEl.style.display = 'none';
+        cardEl.innerHTML = '';
+        return;
+      }
+
+      let itemsHtml = '';
+      if (descInfo.original) {
+        itemsHtml += `
+          <div class="scope-item">
+            <span class="scope-label scope-label-orig">Original</span>
+            <div class="scope-text">${escapeHtml(descInfo.original)}</div>
+          </div>
+        `;
+      }
+      if (descInfo.revised) {
+        itemsHtml += `
+          <div class="scope-item">
+            <span class="scope-label scope-label-rev">Revised</span>
+            <div class="scope-text">${escapeHtml(descInfo.revised)}</div>
+          </div>
+        `;
+      }
+
+      cardEl.innerHTML = `
+        <div class="section-card-header">
+          <div class="section-card-title"><span class="icon-3d-wrapper">📋</span><span>Scope of Work</span></div>
+        </div>
+        <div class="scope-list">${itemsHtml}</div>
+      `;
+      cardEl.style.display = 'block';
+    }
+
+    function cleanModalFieldVal(val) {
+      const s = val == null ? "" : String(val).trim();
+      return (!s || s === "-") ? "" : s;
+    }
+
+    function createPrimaryColHeader(emoji, title, bgGradient) {
+      const h = document.createElement('div');
+      h.className = 'pcma-col-header';
+      h.style.background = bgGradient;
+      h.innerHTML = `<span>${emoji}</span><span>${escapeHtml(title)}</span>`;
+      return h;
+    }
+
+    function buildModalContractDatesInfo(pdoValues, contractId) {
+      const { header, row } = pdFindContractRow(pdoValues, contractId);
+      if (!header || !row) return null;
+      const getVal = (candidates) => {
+        const idx = pdFindFirstExistingColumn(header, candidates);
+        return idx >= 0 ? cleanModalFieldVal(row[idx]) : "";
+      };
+      return {
+        fund: getVal(["Fund"]),
+        projId: getVal(["Project ID", "Project No", "Proj ID"]),
+        cost: getVal(["Contract Cost", "Contract Amount"]),
+        revCost: getVal(["Rev. Contract Amount", "Revised Contract Amount", "Rev Contract Amount"]),
+        abc: getVal(["ABC", "Approved Budget for the Contract"]),
+        variance: getVal(["Variance", "% Variance"]),
+        ntp: getVal(["NTP", "Notice to Proceed", "Date of NTP"]),
+        expiry: getVal(["Expiry Date", "Original Expiry", "Original Expiry Date"]),
+        cd: getVal(["Calendar Days", "CD", "Duration"]),
+        revExpiry: getVal(["Revised Expiry", "Revised Expiry Date", "Rev. Expiry", "Rev. Expiry Date"]),
+        revCd: getVal(["Revised CD", "Revised Calendar Days", "Rev. CD"])
+      };
+    }
+
+    function buildModalBiddingStageInfo(dateValues, contractId) {
+      const { header, row } = pdFindContractRow(dateValues, contractId);
+      if (!header || !row) return null;
+      const getVal = (candidates) => {
+        const idx = pdFindFirstExistingColumn(header, candidates);
+        return idx >= 0 ? cleanModalFieldVal(row[idx]) : "";
+      };
+      return {
+        posting: getVal(["Date of Posting", "Posting Date"]),
+        bidOpening: getVal(["Date of Bid opening", "Bid Opening Date", "Date of Bid Opening"]),
+        award: getVal(["Date of Award", "NOA Date", "Notice of Award"]),
+        contract: getVal(["Date of Contract", "Contract Date"])
+      };
+    }
+
+    function buildModalCompletionStageInfo(dateValues, contractId) {
+      const { header, row } = pdFindContractRow(dateValues, contractId);
+      if (!header || !row) return null;
+      const getVal = (candidates) => {
+        const idx = pdFindFirstExistingColumn(header, candidates);
+        return idx >= 0 ? cleanModalFieldVal(row[idx]) : "";
+      };
+      return {
+        fcir: getVal(["Date of FCIR", "FCIR Date", "FCIR"]),
+        completion: getVal(["Date of Completion", "Completion Date"]),
+        coc: getVal(["Date of COC", "COC Date"]),
+        turnOver: getVal(["Turn-Over", "Turn Over", "Turnover Date"])
+      };
+    }
+
+    function buildModalAcceptanceStageInfo(dateValues, contractId) {
+      const { header, row } = pdFindContractRow(dateValues, contractId);
+      if (!header || !row) return null;
+      const getVal = (candidates) => {
+        const idx = pdFindFirstExistingColumn(header, candidates);
+        return idx >= 0 ? cleanModalFieldVal(row[idx]) : "";
+      };
+      const remarksRaw = getVal(["Remarks Yes/No", "Remarks", "Defects"]);
+      let remarks = remarksRaw;
+      if (remarksRaw) {
+        if (remarksRaw.toLowerCase().includes("no")) {
+          remarks = "No Defects";
+        } else if (remarksRaw.toLowerCase().includes("yes")) {
+          const parts = remarksRaw.replace(/yes/ig, '').replace(/^[^a-zA-Z0-9]+/, '').split(/[\n,\|]+/).map(s => s.trim()).filter(s => s.length > 0);
+          remarks = parts.length > 0 ? parts.map((p, i) => `${i + 1}. ${p}`).join(" | ") : "Yes (Defects Noted)";
+        }
+      }
+      return {
+        remarks,
+        fair: getVal(["Date of FAIR", "FAIR Date", "FAIR"]),
+        ca: getVal(["Date of CA", "CA Date", "Certificate of Acceptance"]),
+        insurance: getVal(["Insurance", "Insurance Date", "Warranty"])
+      };
+    }
+
+    function populatePrimaryContainer(primaryEl, snap, pdoInfo, biddingInfo, completionInfo, acceptanceInfo) {
+      primaryEl.innerHTML = '';
+
+      const pick = (rowVal, pdoKey) => cleanModalFieldVal(rowVal) || (pdoInfo ? cleanModalFieldVal(pdoInfo[pdoKey]) : "");
+
+      // Column 1: Project Info
+      const colA = document.createElement('div'); colA.className = 'pcma-primary-col';
+      const projVal = cleanModalFieldVal(snap.proj);
+      const locVal  = cleanModalFieldVal(snap.loc);
+      const contVal = cleanModalFieldVal(snap.cont);
+      const fundVal = pick(snap.fund, 'fund');
+      const pidVal  = pick(snap.projId, 'projId');
+      const statVal = cleanModalFieldVal(snap.stat);
+
+      if (projVal) colA.appendChild(createPrimaryRow('Project', projVal, false, '🏗️'));
+      if (locVal)  colA.appendChild(createPrimaryRow('Location', locVal, false, '📍'));
+      if (contVal) colA.appendChild(createPrimaryRow('Contractor', contVal, false, '👷'));
+      if (fundVal) colA.appendChild(createPrimaryRow('Fund', fundVal, false, '🏦'));
+      if (pidVal)  colA.appendChild(createPrimaryRow('Proj ID', pidVal, false, '🏷️'));
+      if (statVal) colA.appendChild(createPrimaryRow('Status', statVal, true, '📊'));
+      if (colA.children.length) {
+        colA.prepend(createPrimaryColHeader('📌', 'Project Info', 'linear-gradient(135deg, #fff7ed, #ffedd5)'));
+        primaryEl.appendChild(colA);
+      }
+
+      // Column 2: Financials & ABC / Variance
+      const colB = document.createElement('div'); colB.className = 'pcma-primary-col';
+      const amtVal    = pick(snap.amt, 'cost');
+      const revAmtVal = pick(snap.revAmt, 'revCost');
+      const abcVal    = pick(snap.abc, 'abc');
+      const varVal    = pick(snap.variance, 'variance');
+
+      if (amtVal)    colB.appendChild(createPrimaryRow('Amount', toMoney(amtVal) ?? amtVal, false, '💰'));
+      if (revAmtVal) colB.appendChild(createPrimaryRow('Rev. Amt', toMoney(revAmtVal) ?? revAmtVal, false, '🪙'));
+      if (abcVal)    colB.appendChild(createPrimaryRow('ABC', toMoney(abcVal) ?? abcVal, false, '💵'));
+      if (varVal)    colB.appendChild(createPrimaryRow('Variance', varVal, false, '📉'));
+      if (colB.children.length) {
+        colB.prepend(createPrimaryColHeader('💰', 'Contract Cost', 'linear-gradient(135deg, #fefce8, #fef08a)'));
+        primaryEl.appendChild(colB);
+      }
+
+      // Column 3: Contract Dates & Duration
+      const colC = document.createElement('div'); colC.className = 'pcma-primary-col';
+      const ntpVal    = pick(snap.ntp, 'ntp');
+      const expVal    = pick(snap.exp, 'expiry');
+      const revExpVal = pick(snap.revExp, 'revExpiry');
+      const cdVal     = pick(snap.cd, 'cd');
+      const revCdVal  = pick(snap.revCd, 'revCd');
+
+      if (ntpVal)    colC.appendChild(createPrimaryRow('NTP', toDate(ntpVal), false, '🚀'));
+      if (expVal)    colC.appendChild(createPrimaryRow('Expiry', toDate(expVal), false, '⏳'));
+      if (revExpVal) colC.appendChild(createPrimaryRow('Rev. Expiry', toDate(revExpVal), false, '⏱️'));
+      if (cdVal)     colC.appendChild(createPrimaryRow('Cal. Days', cdVal, false, '📅'));
+      if (revCdVal)  colC.appendChild(createPrimaryRow('Rev. CD', revCdVal, false, '🗓️'));
+      if (colC.children.length) {
+        colC.prepend(createPrimaryColHeader('📅', 'Contract Dates', 'linear-gradient(135deg, #fdf4ff, #fae8ff)'));
+        primaryEl.appendChild(colC);
+      }
+
+      // Column 4: Bidding Stage (hidden if empty)
+      if (biddingInfo) {
+        const colBid = document.createElement('div'); colBid.className = 'pcma-primary-col';
+        if (biddingInfo.posting)    colBid.appendChild(createPrimaryRow('Posting', toDate(biddingInfo.posting), false, '📢'));
+        if (biddingInfo.bidOpening) colBid.appendChild(createPrimaryRow('Bid Open', toDate(biddingInfo.bidOpening), false, '⚖️'));
+        if (biddingInfo.award)      colBid.appendChild(createPrimaryRow('Award', toDate(biddingInfo.award), false, '🏆'));
+        if (biddingInfo.contract)   colBid.appendChild(createPrimaryRow('Contract', toDate(biddingInfo.contract), false, '✍️'));
+        if (colBid.children.length) {
+          colBid.prepend(createPrimaryColHeader('🔨', 'Bidding Stage', 'linear-gradient(135deg, #ecfdf5, #d1fae5)'));
+          primaryEl.appendChild(colBid);
+        }
+      }
+
+      // Column 5: Completion Stage (hidden if empty)
+      if (completionInfo) {
+        const colComp = document.createElement('div'); colComp.className = 'pcma-primary-col';
+        if (completionInfo.fcir)       colComp.appendChild(createPrimaryRow('FCIR', toDate(completionInfo.fcir), false, '📋'));
+        if (completionInfo.completion) colComp.appendChild(createPrimaryRow('Completion', toDate(completionInfo.completion), false, '🏁'));
+        if (completionInfo.coc)        colComp.appendChild(createPrimaryRow('COC', toDate(completionInfo.coc), false, '📜'));
+        if (completionInfo.turnOver)   colComp.appendChild(createPrimaryRow('Turn-Over', toDate(completionInfo.turnOver), false, '🔑'));
+        if (colComp.children.length) {
+          colComp.prepend(createPrimaryColHeader('🏁', 'Completion Stage', 'linear-gradient(135deg, #fffbeb, #fef3c7)'));
+          primaryEl.appendChild(colComp);
+        }
+      }
+
+      // Column 6: Acceptance Stage (hidden if empty)
+      if (acceptanceInfo) {
+        const colAcc = document.createElement('div'); colAcc.className = 'pcma-primary-col';
+        if (acceptanceInfo.remarks)   colAcc.appendChild(createPrimaryRow('Defects', acceptanceInfo.remarks, false, '🔍'));
+        if (acceptanceInfo.fair)      colAcc.appendChild(createPrimaryRow('FAIR', toDate(acceptanceInfo.fair), false, '✅'));
+        if (acceptanceInfo.ca)        colAcc.appendChild(createPrimaryRow('CA', toDate(acceptanceInfo.ca), false, '🤝'));
+        if (acceptanceInfo.insurance) colAcc.appendChild(createPrimaryRow('Insurance', toDate(acceptanceInfo.insurance), false, '🛡️'));
+        if (colAcc.children.length) {
+          colAcc.prepend(createPrimaryColHeader('🤝', 'Acceptance Stage', 'linear-gradient(135deg, #f0f9ff, #e0f2fe)'));
+          primaryEl.appendChild(colAcc);
+        }
+      }
+    }
+
+    async function loadAndRenderProjectExtraSections(contractId, primaryEl, rowSnapshot, voCard, wsoCard, cteCard, scopeCard, forceFetch = false) {
+      if (!contractId) return;
+      const extraData = await fetchDocsExtraRawData(forceFetch);
+      if (!extraData) return;
+
+      const pdoInfo        = buildModalContractDatesInfo(extraData.pdoValues, contractId);
+      const biddingInfo    = buildModalBiddingStageInfo(extraData.dateValues, contractId);
+      const completionInfo = buildModalCompletionStageInfo(extraData.dateValues, contractId);
+      const acceptanceInfo = buildModalAcceptanceStageInfo(extraData.dateValues, contractId);
+
+      populatePrimaryContainer(primaryEl, rowSnapshot, pdoInfo, biddingInfo, completionInfo, acceptanceInfo);
+
+      const voRows = buildModalVoRows(extraData.voValues, contractId);
+      const { wsoRows, cteRows } = buildModalWsoAndCteRows(extraData.wsoValues, contractId);
+      const descInfo = buildModalDescriptionInfo(extraData.descValues, contractId);
+
+      renderModalVoCard(voRows, voCard);
+      renderModalWsoCard(wsoRows, wsoCard);
+      renderModalCteCard(cteRows, cteCard);
+      renderModalScopeCard(descInfo, scopeCard);
+    }
     const svgMobile = `<path d="M17 1.01L7 1c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-1.99-2-1.99zM17 19H7V5h10v14z"/>`;
     const svgPC = `<path d="M21 2H3c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h7l-2 3v1h8v-1l-2-3h7c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H3V4h18v12z"/>`;
 
@@ -563,7 +1835,9 @@
       const icon = btn.querySelector('svg');
       icon.classList.add('spin');
       
-      swaCachedData = null; // Invalidate cache
+      swaCachedData = null; // Invalidate SWA cache
+      billingCachedValues = null; // Invalidate Billing cache
+      docsExtraCachedData = null; // Invalidate VO/WSO/CTE/Scope cache
       
       if (window.parent && window.parent !== window) {
           window.parent.postMessage({ type: 'RELOAD_APP' }, '*');
@@ -714,7 +1988,7 @@
     // =========================================================================
     // PRIMARY RENDER
     // =========================================================================
-    function renderModal(row, forceFetchSwa = false) {
+    function renderModal(row, forceFetch = false) {
       if (!row) return;
 
       const modalContent   = document.getElementById('pcmaModalContent');
@@ -727,14 +2001,17 @@
       const projIdx    = findCol('project name');
       const locIdx     = findCol('location');
       const contIdx    = findCol('contractor');
+      const fundIdx    = findCol('fund');
       const amtIdx     = findCol('contract amount','amount');
       const revAmtIdx  = findCol('rev. contract amount','revised contract amount','rev contract amount');
+      const abcIdx     = findCol('abc', 'approved budget for the contract');
+      const varIdx     = findCol('variance', '% variance');
       const ntpIdx     = findCol('notice to proceed','ntp');
       const expIdx     = findCol('expiry date','original expiry date');
       const revExpIdx  = findCol('rev. expiry date','revised expiry date','rev expiry date');
+      const cdIdx      = findCol('calendar days', 'cd', 'duration');
+      const revCdIdx   = findCol('revised cd', 'revised calendar days', 'rev. cd');
       const statIdx    = findCol('status');
-      const remIdx     = findCol('remarks');
-      const lastBillIdx= findCol('last billing');
       const projIdIdx  = findCol('Project ID', 'proj id', 'projectid');
       const uploadCol  = findCol('upload pictures');
 
@@ -779,7 +2056,7 @@
           
           const personnel = [
               peIdx > -1 ? String(row[peIdx] || '').toLowerCase() : '',
-              piIdx > -1 ? String(row[piIdx] || '').toLowerCase() : '', // FIXED: Previously this was erroneously checking peIdx
+              piIdx > -1 ? String(row[piIdx] || '').toLowerCase() : '',
               reIdx > -1 ? String(row[reIdx] || '').toLowerCase() : '',
               qeIdx > -1 ? String(row[qeIdx] || '').toLowerCase() : '',
               meIdx > -1 ? String(row[meIdx] || '').toLowerCase() : ''
@@ -843,32 +2120,28 @@
         wrap.appendChild(im); modalContent.appendChild(wrap);
       }
 
-      // Primary Data Container
-      const primary = document.createElement('div'); primary.className = 'pcma-primary';
-      const colA = document.createElement('div'); colA.className = 'pcma-primary-col';
-      if (projIdx > -1 && row[projIdx]) colA.appendChild(createPrimaryRow('Project', row[projIdx], false, '🏗️'));
-      if (locIdx  > -1 && row[locIdx])  colA.appendChild(createPrimaryRow('Location', row[locIdx], false, '📍'));
-      if (contIdx > -1 && row[contIdx]) colA.appendChild(createPrimaryRow('Contractor', row[contIdx], false, '👷'));
+      // Primary Data Container (includes Fund, ABC, Variance, Cal. Days, Rev. CD & Bidding/Completion/Acceptance Stages)
+      const rowSnapshot = {
+        proj:     projIdx > -1 ? row[projIdx] : '',
+        loc:      locIdx  > -1 ? row[locIdx]  : '',
+        cont:     contIdx > -1 ? row[contIdx] : '',
+        fund:     fundIdx > -1 ? row[fundIdx] : '',
+        projId:   projIdIdx > -1 ? row[projIdIdx] : '',
+        stat:     statIdx > -1 ? row[statIdx] : '',
+        amt:      amtIdx  > -1 ? row[amtIdx]  : '',
+        revAmt:   revAmtIdx > -1 ? row[revAmtIdx] : '',
+        abc:      abcIdx  > -1 ? row[abcIdx]  : '',
+        variance: varIdx  > -1 ? row[varIdx]  : '',
+        ntp:      ntpIdx  > -1 ? row[ntpIdx]  : '',
+        exp:      expIdx  > -1 ? row[expIdx]  : '',
+        revExp:   revExpIdx > -1 ? row[revExpIdx] : '',
+        cd:       cdIdx   > -1 ? row[cdIdx]   : '',
+        revCd:    revCdIdx > -1 ? row[revCdIdx] : ''
+      };
 
-      const colB = document.createElement('div'); colB.className = 'pcma-primary-col';
-      if (amtIdx > -1 && row[amtIdx])     colB.appendChild(createPrimaryRow('Amount', toMoney(row[amtIdx]) ?? row[amtIdx], false, '💰'));
-      if (revAmtIdx > -1 && row[revAmtIdx]) colB.appendChild(createPrimaryRow('Rev. Amt', toMoney(row[revAmtIdx]) ?? row[revAmtIdx], false, '🪙'));
-
-      const colC = document.createElement('div'); colC.className = 'pcma-primary-col';
-      if (ntpIdx > -1 && row[ntpIdx])  colC.appendChild(createPrimaryRow('NTP', toDate(row[ntpIdx]), false, '🚀'));
-      if (expIdx > -1 && row[expIdx])  colC.appendChild(createPrimaryRow('Expiry', toDate(row[expIdx]), false, '⏳'));
-      if (revExpIdx > -1 && row[revExpIdx]) colC.appendChild(createPrimaryRow('Rev. Expiry', toDate(row[revExpIdx]), false, '⏱️'));
-      if (statIdx > -1 && row[statIdx]) colC.appendChild(createPrimaryRow('Status', row[statIdx], true, '📊'));
-
-      const colD = document.createElement('div'); colD.className = 'pcma-primary-col';
-      if (remIdx > -1 && row[remIdx])        colD.appendChild(createPrimaryRow('Remarks', row[remIdx], false, '📝'));
-      if (lastBillIdx > -1 && row[lastBillIdx]) colD.appendChild(createPrimaryRow('Last Bill', row[lastBillIdx], false, '🧾'));
-      if (projIdIdx > -1 && row[projIdIdx])      colD.appendChild(createPrimaryRow('Proj ID', row[projIdIdx], false, '🏷️'));
-
-      if (colA.children.length) primary.appendChild(colA);
-      if (colB.children.length) primary.appendChild(colB);
-      if (colC.children.length) primary.appendChild(colC);
-      if (colD.children.length) primary.appendChild(colD);
+      const primary = document.createElement('div');
+      primary.className = 'pcma-primary';
+      populatePrimaryContainer(primary, rowSnapshot, null, null, null, null);
       modalContent.appendChild(primary);
 
       // Photos Gallery
@@ -906,10 +2179,55 @@
         }
       });
 
-      if (!hasPhotos) { modalPhotos.innerHTML = '<div style="text-align:center; padding:20px; color:#94a3b8; font-weight:800; font-size:0.9rem; border:3px dashed #ffffff; border-radius:16px; background:linear-gradient(135deg, var(--dpwh-pastel-orange), var(--dpwh-pastel-blue)); backdrop-filter:blur(5px);">No photos uploaded yet.</div>'; } 
+      if (!hasPhotos) { modalPhotos.innerHTML = '<div style="text-align:center; padding:20px; color:#475569; font-weight:800; font-size:0.9rem; border:3px dashed #ffffff; border-radius:20px; background:var(--card-glass); backdrop-filter:blur(6px);">No photos uploaded yet.</div>'; } 
       else { modalPhotos.innerHTML = html; }
 
+      // =========================================================================
+      // --- VIBRANT 3D BILLING HISTORY SECTION (ABOVE THE TEAM) ---
+      // =========================================================================
+      const billingCard = document.createElement('div');
+      billingCard.className = 'pcma-billing-card';
+      billingCard.id = 'pcmaBillingCard';
+      billingCard.innerHTML = `
+        <div class="section-card-header">
+          <div class="section-card-title"><span class="icon-3d-wrapper">💳</span><span>Billing History</span></div>
+        </div>
+        <div class="billing-table-wrap">
+          <div class="scurve-loading" style="min-height:130px;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+            <span>Connecting to Billing Database...</span>
+          </div>
+        </div>
+      `;
+      modalContent.appendChild(billingCard);
+      loadAndRenderBillingSection(currentCid, billingCard, forceFetch);
 
+      // 1. Variation Order, 2. Suspension Order, 3. Time Extension, 4. Scope of Work (Hidden if empty)
+      const voCard = document.createElement('div');
+      voCard.className = 'pcma-doc-card';
+      voCard.id = 'pcmaVoCard';
+      voCard.style.display = 'none';
+
+      const wsoCard = document.createElement('div');
+      wsoCard.className = 'pcma-doc-card';
+      wsoCard.id = 'pcmaWsoCard';
+      wsoCard.style.display = 'none';
+
+      const cteCard = document.createElement('div');
+      cteCard.className = 'pcma-doc-card';
+      cteCard.id = 'pcmaCteCard';
+      cteCard.style.display = 'none';
+
+      const scopeCard = document.createElement('div');
+      scopeCard.className = 'pcma-doc-card';
+      scopeCard.id = 'pcmaScopeCard';
+      scopeCard.style.display = 'none';
+
+      modalContent.appendChild(voCard);
+      modalContent.appendChild(wsoCard);
+      modalContent.appendChild(cteCard);
+      modalContent.appendChild(scopeCard);
+      loadAndRenderProjectExtraSections(currentCid, primary, rowSnapshot, voCard, wsoCard, cteCard, scopeCard, forceFetch);
 
       // Team Cards
       const teamData = [
@@ -924,10 +2242,10 @@
 
       if (activeMembers.length > 0) {
         const team = document.createElement('div'); team.className = 'pcma-team';
-        let gridHtml = `<span class="pcma-team-label">The Team</span><div class="team-grid">`;
+        let gridHtml = `<span class="pcma-team-label"><span class="icon-3d-wrapper">👥</span><span>The Team</span></span><div class="team-grid">`;
         
         activeMembers.forEach(m => {
-          gridHtml += `<div class="team-member" style="border-color: ${m.border}; box-shadow: 0 3px 0 ${m.border};"><div class="team-role" style="background: ${m.bg}; border: 1px solid ${m.border}; box-shadow: inset 0 1px 2px rgba(255,255,255,0.8), 0 1px 0 ${m.border}; color: #334155;">${m.key}</div><div class="team-name">${m.val}</div></div>`;
+          gridHtml += `<div class="team-member" style="border-color: ${m.border}; box-shadow: 0 3px 0 ${m.border};"><div class="team-role" style="background: ${m.bg}; border: 1px solid ${m.border}; box-shadow: inset 0 1px 2px rgba(255,255,255,0.8), 0 1px 0 ${m.border}; color: #1e293b;">${m.key}</div><div class="team-name">${m.val}</div></div>`;
         });
         
         gridHtml += `</div>`; team.innerHTML = gridHtml; modalContent.appendChild(team);
@@ -943,7 +2261,7 @@
       // Loading State Placeholder
       scurveCard.innerHTML = `
         <div class="scurve-header">
-          <div class="scurve-title">📈 S-Curve Accomplishment</div>
+          <div class="scurve-title"><span class="icon-3d-wrapper">📈</span><span>S-Curve Accomplishment</span></div>
         </div>
         <div class="scurve-graph-container">
           <div class="scurve-loading">
@@ -955,7 +2273,7 @@
       modalContent.appendChild(scurveCard);
 
       // Async fetch and render of S-Curve
-      loadAndRenderSCurve(currentCid, currentNtp, currentExp, scurveCard, forceFetchSwa);
+      loadAndRenderSCurve(currentCid, currentNtp, currentExp, scurveCard, forceFetch);
     }
 
     // =========================================================================
@@ -1630,7 +2948,7 @@
       const dataset = await fetchSwaRawData(forceFetch);
       if (!dataset || !dataset.swaRows || dataset.swaRows.length < 2) {
         containerEl.innerHTML = `
-          <div class="scurve-header"><div class="scurve-title">📈 S-Curve Accomplishment</div></div>
+          <div class="scurve-header"><div class="scurve-title"><span class="icon-3d-wrapper">📈</span><span>S-Curve Accomplishment</span></div></div>
           <div style="text-align:center; padding:20px; color:#94a3b8; font-weight:800;">Unable to connect to SWA spreadsheet database.</div>`;
         return;
       }
@@ -1655,7 +2973,7 @@
       const targetRow = rows.slice(1).find(r => String(r[cIdCol] || '').trim().toLowerCase() === contractId.toLowerCase());
       if (!targetRow) {
         containerEl.innerHTML = `
-          <div class="scurve-header"><div class="scurve-title">📈 S-Curve Accomplishment</div></div>
+          <div class="scurve-header"><div class="scurve-title"><span class="icon-3d-wrapper">📈</span><span>S-Curve Accomplishment</span></div></div>
           <div style="text-align:center; padding:25px; color:#64748b; font-weight:800; font-size:0.85rem;">
             No SWA tracking records found for contract <span style="color:#0284c7;">${contractId}</span>.
           </div>`;
@@ -2177,7 +3495,7 @@
       const hasOrigCurve = Boolean(origDailyCum && origDailyCum.length > 1);
       container.innerHTML = `
         <div class="scurve-header">
-          <div class="scurve-title"><span class="icon-3d-wrapper" style="width:24px; height:24px; font-size:12px;">📈</span><span>Project S-Curve</span></div>
+          <div class="scurve-title"><span class="icon-3d-wrapper">📈</span><span>Project S-Curve</span></div>
           <div class="scurve-summary-chips">
             <div class="scurve-chip scurve-chip-sched" title="Today's Exact Scheduled Accomplishment"><span>🗓️ Sched:</span> <b>${latestPlan > 0 ? latestPlan.toFixed(2) + '%' : '0.00%'}</b></div>
             <div class="scurve-chip scurve-chip-actual" title="Latest Actual Accomplishment"><span>⚡ Actual:</span> <b>${latestActual > 0 ? latestActual.toFixed(2) + '%' : '0.00%'}</b></div>
@@ -2196,8 +3514,8 @@
         </div>
         <div class="scurve-graph-container" id="scurveGraphContainer">${svgHtml}<div class="scurve-tooltip" id="scurveTooltip"></div></div>
 
-        <div class="scurve-header" style="margin-top:12px; border-top: 2px dashed rgba(255, 255, 255, 0.8); padding-top: 8px;">
-          <div class="scurve-title"><span class="icon-3d-wrapper" style="width:24px; height:24px; font-size:12px;">📊</span><span>Weekly Actual vs Sched Progress</span></div>
+        <div class="scurve-header" style="margin-top:12px; border-top: 2px dashed rgba(255, 255, 255, 0.9); padding-top: 10px;">
+          <div class="scurve-title"><span class="icon-3d-wrapper">📊</span><span>Weekly Actual vs Sched Progress</span></div>
         </div>
         <div class="scurve-graph-container" id="weeklyBarsContainer" style="margin-top: 6px;">
           ${barSvgHtml}
