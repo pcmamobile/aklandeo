@@ -217,6 +217,163 @@
       word-break: break-word;
     }
 
+/* Modern 3-Column Billing History Layout */
+    .billing-modern-wrap {
+      background: rgba(255, 255, 255, 0.92);
+      border: 2px solid #ffffff;
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: inset 0 2px 6px rgba(15, 23, 42, 0.04), 0 6px 16px rgba(15, 23, 42, 0.08);
+    }
+    .billing-modern-head {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr auto;
+      gap: 10px;
+      align-items: center;
+      padding: 10px 12px;
+      font-size: 0.72rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: #475569;
+      background: linear-gradient(180deg, #fff7ed, #ffedd5);
+      border-bottom: 2px solid #fed7aa;
+    }
+    .billing-modern-head > div:nth-child(2) { text-align: center; }
+    .billing-modern-head > div:nth-child(3) { text-align: center; min-width: 96px; }
+
+    .billing-modern-row {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr auto;
+      gap: 10px;
+      align-items: start;
+      padding: 11px 12px;
+      border-bottom: 1.5px dashed rgba(203, 213, 225, 0.8);
+      transition: background 0.15s ease;
+    }
+    .billing-modern-row:nth-child(even) { background: rgba(248, 250, 252, 0.88); }
+    .billing-modern-row:hover { background: rgba(255, 243, 186, 0.38); }
+    .billing-modern-row:last-child { border-bottom: none; }
+
+    .bill-col-left { min-width: 0; }
+    .bill-amount-val {
+      font-size: 0.96rem;
+      font-weight: 900;
+      color: #0f172a;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+    .bill-remarks-block {
+      margin-top: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+    .bill-sub-label {
+      font-size: 0.64rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #64748b;
+    }
+    .bill-remarks-main {
+      font-size: 0.8rem;
+      font-weight: 800;
+      color: #1e293b;
+      line-height: 1.25;
+      word-break: break-word;
+    }
+    .bill-remarks-pct {
+      font-size: 0.78rem;
+      font-weight: 900;
+      color: #0284c7;
+      line-height: 1.2;
+    }
+
+    .bill-date-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 2px;
+    }
+    .bill-date-label {
+      font-size: 0.63rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: #64748b;
+    }
+    .bill-col-status {
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      min-width: 96px;
+      padding-top: 1px;
+    }
+
+    /* Stacked Bottom-Remarks Cards (VO, Suspension, CTE) */
+    .doc-stacked-wrap {
+      background: rgba(255, 255, 255, 0.92);
+      border: 2px solid #ffffff;
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: inset 0 2px 6px rgba(15, 23, 42, 0.04), 0 6px 16px rgba(15, 23, 42, 0.08);
+    }
+    .doc-stacked-head {
+      display: grid;
+      gap: 8px;
+      align-items: center;
+      padding: 10px 12px;
+      font-size: 0.72rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: #475569;
+      background: linear-gradient(180deg, #fff7ed, #ffedd5);
+      border-bottom: 2px solid #fed7aa;
+    }
+    .doc-stacked-item {
+      padding: 10px 12px;
+      border-bottom: 1.5px dashed rgba(203, 213, 225, 0.8);
+      transition: background 0.15s ease;
+    }
+    .doc-stacked-item:nth-child(even) { background: rgba(248, 250, 252, 0.88); }
+    .doc-stacked-item:hover { background: rgba(255, 243, 186, 0.35); }
+    .doc-stacked-item:last-child { border-bottom: none; }
+
+    .doc-top-grid {
+      display: grid;
+      gap: 8px;
+      align-items: center;
+    }
+    .doc-grid-vo { grid-template-columns: 72px 1fr 82px; }
+    .doc-grid-wso { grid-template-columns: 90px 1fr; }
+    .doc-grid-cte { grid-template-columns: 72px 1fr 68px 1fr; }
+
+    .doc-grid-vo > div:nth-child(3),
+    .doc-grid-wso > div:nth-child(2),
+    .doc-grid-cte > div:nth-child(2),
+    .doc-grid-cte > div:nth-child(3),
+    .doc-grid-cte > div:nth-child(4) {
+      text-align: center;
+    }
+
+    .doc-bottom-remarks {
+      margin-top: 8px;
+      padding-top: 7px;
+      border-top: 1px dashed rgba(148, 163, 184, 0.45);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .doc-bottom-remarks-text {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #334155;
+      line-height: 1.4;
+      word-break: break-word;
+    }
     .section-card-header {
       display: flex;
       flex-wrap: wrap;
@@ -696,6 +853,19 @@
     body.is-mobile-view .billing-history-table { font-size: 0.74rem; }
     body.is-mobile-view .billing-history-table thead th,
     body.is-mobile-view .billing-history-table tbody td { padding: 8px 6px; }
+    body.is-mobile-view .billing-modern-head,
+    body.is-mobile-view .billing-modern-row { grid-template-columns: 1.15fr 0.95fr auto; gap: 6px; padding: 9px 8px; }
+    body.is-mobile-view .bill-amount-val { font-size: 0.82rem; }
+    body.is-mobile-view .bill-col-status,
+    body.is-mobile-view .billing-modern-head > div:nth-child(3) { min-width: 78px; }
+    body.is-mobile-view .billing-status-badge { padding: 3px 7px; font-size: 0.65rem; }
+    body.is-mobile-view .doc-stacked-head,
+    body.is-mobile-view .doc-stacked-item { padding: 9px 8px; }
+    body.is-mobile-view .doc-grid-vo { grid-template-columns: 58px 1fr 64px; gap: 6px; }
+    body.is-mobile-view .doc-grid-cte { grid-template-columns: 58px 1fr 52px 1fr; gap: 4px; font-size: 0.72rem; }
+    body.is-mobile-view .doc-grid-cte .billing-bdate-pill,
+    body.is-mobile-view .doc-grid-cte .doc-rev-expiry,
+    body.is-mobile-view .doc-grid-cte .doc-days-pill { font-size: 0.66rem; padding: 2px 6px; }
   </style>
 </head>
 <body>
@@ -978,7 +1148,8 @@
           const parsedAmount = parseFloat(amountText.replace(/[^0-9.-]+/g, '')) || 0;
           if (parsedAmount <= 0) return;
 
-          let cleanedRemarks = '-';
+          let remarksMain = '-';
+          let remarksPercent = '';
           let actualIsPaid = false;
           let billingDateText = '-';
           let datePaidText = '-';
@@ -987,7 +1158,7 @@
           if (remarksText) {
             const remarkParts = remarksText.split('|').map(p => p.trim());
 
-            // Index 0 = Billing Date (formatted e.g. Sep 2, 2026)
+            // Index 0 = Billing Date (formatted e.g. Nov 10, 2026)
             if (remarkParts.length > 0 && remarkParts[0]) {
               billingDateText = parseBillingDateInfo(remarkParts[0]).text;
             }
@@ -1013,25 +1184,22 @@
               const built = [];
               if (bNumber) built.push(bNumber);
               if (bStatus) built.push(bStatus);
-              cleanedRemarks = built.join(' ').trim();
+              remarksMain = built.join(' ').trim() || '-';
               if (bPercent) {
-                const pctDisplay = bPercent.includes('%') ? bPercent : `${bPercent}%`;
-                cleanedRemarks = cleanedRemarks ? `${cleanedRemarks} - ${pctDisplay}` : pctDisplay;
+                remarksPercent = bPercent.includes('%') ? bPercent : `${bPercent}%`;
               }
-              if (!cleanedRemarks) cleanedRemarks = '-';
             } else if (remarkParts.length >= 3) {
-              cleanedRemarks = remarkParts[2];
+              remarksMain = remarkParts[2] || '-';
             } else if (remarkParts.length > 0) {
-              cleanedRemarks = remarkParts[remarkParts.length - 1];
+              remarksMain = remarkParts[remarkParts.length - 1] || '-';
             }
-
-            if (!cleanedRemarks) cleanedRemarks = '-';
           }
 
           bills.push({
             ordinalIdx,
             amount: parsedAmount,
-            remarks: cleanedRemarks,
+            remarksMain,
+            remarksPercent,
             isPaid: actualIsPaid,
             billingDateText,
             datePaidText,
@@ -1107,13 +1275,23 @@
              </span>`;
 
         return `
-          <tr>
-            <td class="billing-amt-cell"><span class="billing-amt-tag">Billing :</span>₱ ${formatBillingCurrency(bill.amount)}</td>
-            <td class="billing-date-cell">${billingDateHtml}</td>
-            <td class="billing-date-cell">${datePaidHtml}</td>
-            <td class="billing-remarks-cell">${escapeHtml(bill.remarks)}</td>
-            <td class="billing-status-cell">${statusBadge}</td>
-          </tr>
+          <div class="billing-modern-row">
+            <div class="bill-col-left">
+              <div class="bill-amount-val">₱ ${formatBillingCurrency(bill.amount)}</div>
+              <div class="bill-remarks-block">
+                <span class="bill-sub-label">Remarks:</span>
+                <span class="bill-remarks-main">${escapeHtml(bill.remarksMain)}</span>
+                ${bill.remarksPercent ? `<span class="bill-remarks-pct">${escapeHtml(bill.remarksPercent)}</span>` : ''}
+              </div>
+            </div>
+            <div class="bill-date-stack">
+              <span class="bill-date-label">Billing Date</span>
+              ${billingDateHtml}
+              <span class="bill-date-label" style="margin-top:5px;">Date Paid</span>
+              ${datePaidHtml}
+            </div>
+            <div class="bill-col-status">${statusBadge}</div>
+          </div>
         `;
       }).join('');
 
@@ -1122,19 +1300,13 @@
           <div class="section-card-title"><span class="icon-3d-wrapper">💳</span><span>Billing History</span></div>
           <span class="section-count-pill">${countText}</span>
         </div>
-        <div class="billing-table-wrap">
-          <table class="billing-history-table">
-            <thead>
-              <tr>
-                <th>Amount</th>
-                <th>Billing Date</th>
-                <th>Date Paid</th>
-                <th>Remarks</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>${rowsHtml}</tbody>
-          </table>
+        <div class="billing-modern-wrap">
+          <div class="billing-modern-head">
+            <div>Amount</div>
+            <div>Date</div>
+            <div>Status</div>
+          </div>
+          <div>${rowsHtml}</div>
         </div>
       `;
     }
@@ -1400,10 +1572,10 @@ async function fetchDocsExtraRawData(force = false) {
         return;
       }
 
-      const rowsHtml = voRows.map(r => {
+      const itemsHtml = voRows.map(r => {
         const rawAmt = String(r.amount || '').replace(/₱/g, '').trim();
         const amtHtml = (rawAmt && rawAmt !== '-')
-          ? `₱ ${escapeHtml(rawAmt)}`
+          ? `<span class="billing-amt-cell">₱ ${escapeHtml(rawAmt)}</span>`
           : `<span class="billing-date-empty">-</span>`;
 
         const rawDays = String(r.days || '').trim();
@@ -1414,12 +1586,17 @@ async function fetchDocsExtraRawData(force = false) {
         const remarksStr = (r.remarks && String(r.remarks).trim() !== '') ? r.remarks.trim() : '-';
 
         return `
-          <tr>
-            <td><span class="doc-code-pill doc-pill-vo">${escapeHtml(r.label || '-')}</span></td>
-            <td class="billing-amt-cell">${amtHtml}</td>
-            <td class="billing-date-cell">${daysHtml}</td>
-            <td class="billing-remarks-cell">${escapeHtml(remarksStr)}</td>
-          </tr>
+          <div class="doc-stacked-item">
+            <div class="doc-top-grid doc-grid-vo">
+              <div><span class="doc-code-pill doc-pill-vo">${escapeHtml(r.label || '-')}</span></div>
+              <div>${amtHtml}</div>
+              <div>${daysHtml}</div>
+            </div>
+            <div class="doc-bottom-remarks">
+              <span class="bill-sub-label">Remarks:</span>
+              <div class="doc-bottom-remarks-text">${escapeHtml(remarksStr)}</div>
+            </div>
+          </div>
         `;
       }).join('');
 
@@ -1428,18 +1605,13 @@ async function fetchDocsExtraRawData(force = false) {
           <div class="section-card-title"><span class="icon-3d-wrapper">🔁</span><span>Variation Order (VO)</span></div>
           <span class="section-count-pill">${voRows.length} ${voRows.length === 1 ? 'record' : 'records'}</span>
         </div>
-        <div class="billing-table-wrap">
-          <table class="billing-history-table">
-            <thead>
-              <tr>
-                <th>VO</th>
-                <th>Amount</th>
-                <th>(+) Days</th>
-                <th>Remarks</th>
-              </tr>
-            </thead>
-            <tbody>${rowsHtml}</tbody>
-          </table>
+        <div class="doc-stacked-wrap">
+          <div class="doc-stacked-head doc-grid-vo">
+            <div>VO</div>
+            <div>Amount</div>
+            <div>(+) Days</div>
+          </div>
+          <div>${itemsHtml}</div>
         </div>
       `;
       cardEl.style.display = 'block';
@@ -1452,7 +1624,7 @@ async function fetchDocsExtraRawData(force = false) {
         return;
       }
 
-      const rowsHtml = wsoRows.map(r => {
+      const itemsHtml = wsoRows.map(r => {
         const codeStr = String(r.code || '-');
         const pillClass = codeStr.toUpperCase().startsWith('WRO') ? 'doc-pill-wro' : 'doc-pill-wso';
         const dateFormatted = r.date ? parseBillingDateInfo(r.date).text : '-';
@@ -1462,11 +1634,16 @@ async function fetchDocsExtraRawData(force = false) {
         const reasonStr = (r.reason && String(r.reason).trim() !== '') ? r.reason.trim() : '-';
 
         return `
-          <tr>
-            <td><span class="doc-code-pill ${pillClass}">${escapeHtml(codeStr)}</span></td>
-            <td class="billing-date-cell">${dateHtml}</td>
-            <td class="billing-remarks-cell">${escapeHtml(reasonStr)}</td>
-          </tr>
+          <div class="doc-stacked-item">
+            <div class="doc-top-grid doc-grid-wso">
+              <div><span class="doc-code-pill ${pillClass}">${escapeHtml(codeStr)}</span></div>
+              <div>${dateHtml}</div>
+            </div>
+            <div class="doc-bottom-remarks">
+              <span class="bill-sub-label">Reason:</span>
+              <div class="doc-bottom-remarks-text">${escapeHtml(reasonStr)}</div>
+            </div>
+          </div>
         `;
       }).join('');
 
@@ -1475,17 +1652,12 @@ async function fetchDocsExtraRawData(force = false) {
           <div class="section-card-title"><span class="icon-3d-wrapper">⏸️</span><span>Suspension Order</span></div>
           <span class="section-count-pill">${wsoRows.length} ${wsoRows.length === 1 ? 'record' : 'records'}</span>
         </div>
-        <div class="billing-table-wrap">
-          <table class="billing-history-table">
-            <thead>
-              <tr>
-                <th>Code</th>
-                <th>Date</th>
-                <th>Reason</th>
-              </tr>
-            </thead>
-            <tbody>${rowsHtml}</tbody>
-          </table>
+        <div class="doc-stacked-wrap">
+          <div class="doc-stacked-head doc-grid-wso">
+            <div>Code</div>
+            <div>Date</div>
+          </div>
+          <div>${itemsHtml}</div>
         </div>
       `;
       cardEl.style.display = 'block';
@@ -1498,7 +1670,7 @@ async function fetchDocsExtraRawData(force = false) {
         return;
       }
 
-      const rowsHtml = cteRows.map(r => {
+      const itemsHtml = cteRows.map(r => {
         const codeStr = String(r.code || '-').trim();
         const isVo = /^vo\d+$/i.test(codeStr);
         const pillClass = isVo ? 'doc-pill-vo' : 'doc-pill-cte';
@@ -1527,13 +1699,18 @@ async function fetchDocsExtraRawData(force = false) {
         }
 
         return `
-          <tr>
-            <td><span class="doc-code-pill ${pillClass}">${escapeHtml(codeStr)}</span></td>
-            <td class="billing-date-cell">${dateHtml}</td>
-            <td class="billing-date-cell">${daysHtml}</td>
-            <td class="billing-date-cell">${revExpHtml}</td>
-            <td class="billing-remarks-cell">${remarksHtml}</td>
-          </tr>
+          <div class="doc-stacked-item">
+            <div class="doc-top-grid doc-grid-cte">
+              <div><span class="doc-code-pill ${pillClass}">${escapeHtml(codeStr)}</span></div>
+              <div>${dateHtml}</div>
+              <div>${daysHtml}</div>
+              <div>${revExpHtml}</div>
+            </div>
+            <div class="doc-bottom-remarks">
+              <span class="bill-sub-label">Remarks:</span>
+              <div class="doc-bottom-remarks-text">${remarksHtml}</div>
+            </div>
+          </div>
         `;
       }).join('');
 
@@ -1542,19 +1719,14 @@ async function fetchDocsExtraRawData(force = false) {
           <div class="section-card-title"><span class="icon-3d-wrapper">⏱️</span><span>Time Extension (CTE)</span></div>
           <span class="section-count-pill">${cteRows.length} ${cteRows.length === 1 ? 'record' : 'records'}</span>
         </div>
-        <div class="billing-table-wrap">
-          <table class="billing-history-table">
-            <thead>
-              <tr>
-                <th>CTE</th>
-                <th>Date</th>
-                <th>(+) Days</th>
-                <th>Rev. Expiry</th>
-                <th>Remarks</th>
-              </tr>
-            </thead>
-            <tbody>${rowsHtml}</tbody>
-          </table>
+        <div class="doc-stacked-wrap">
+          <div class="doc-stacked-head doc-grid-cte">
+            <div>CTE</div>
+            <div>Date</div>
+            <div>(+) Days</div>
+            <div>Rev. Expiry</div>
+          </div>
+          <div>${itemsHtml}</div>
         </div>
       `;
       cardEl.style.display = 'block';
