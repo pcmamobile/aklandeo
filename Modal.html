@@ -513,11 +513,17 @@
       }
       try {
         const token = await GoogleSheetsAPI.getAuthToken();
-        const url = `https://sheets.googleapis.com/v4/spreadsheets/${SWA_API_CONFIG.SPREADSHEET_ID}/values/SWA!A3:ZZ`;
+        const url = `https://sheets.googleapis.com/v4/spreadsheets/${SWA_API_CONFIG.SPREADSHEET_ID}/values:batchGet?ranges=SWA!A3:ZZ&ranges=ITEMS!A3:ZZ&ranges=VO!A3:ZZ&ranges=PDO!A3:ZZ`;
         const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
         if (!res.ok) throw new Error("Failed to fetch SWA sheet values");
         const json = await res.json();
-        swaCachedData = json.values || [];
+        const vRanges = json.valueRanges || [];
+        swaCachedData = {
+          swaRows:   (vRanges[0] && vRanges[0].values) ? vRanges[0].values : [],
+          itemsRows: (vRanges[1] && vRanges[1].values) ? vRanges[1].values : [],
+          voRows:    (vRanges[2] && vRanges[2].values) ? vRanges[2].values : [],
+          pdoRows:   (vRanges[3] && vRanges[3].values) ? vRanges[3].values : []
+        };
         swaCacheTime = Date.now();
         return swaCachedData;
       } catch (e) {
@@ -956,130 +962,697 @@
     // S-CURVE COMPILATION & SVG RENDERING ENGINE
     // =========================================================================
 	
-	function calculateExactScheduledPercentage(targetRow, headers, ntpStr) {
-        const START_YEAR = 2026;
-        
-        const barchartColIdx = headers.findIndex(h => {
-            const c = String(h || '').toUpperCase().replace(/\s/g, '');
-            return c === 'BARCHART' || c === 'SCHEDULE' || c === 'SCHED';
-        });
-        if (barchartColIdx === -1) return 0;
+	// =========================================================================
+    // SWA-ALIGNED DATE, PERT CPM & DAILY S-CURVE HELPERS
+    // =========================================================================
+    const SWA_START_YEAR = 2026;
+    const SWA_MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-        let ntpDate = new Date(ntpStr);
-        let ntpOffset = 0;
-        
-        if (isNaN(ntpDate.getTime())) {
-            const cleaned = (ntpStr || '').toLowerCase().trim();
-            const monthNames = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
-            let monthIdx = -1;
-            for (let i = 0; i < 12; i++) {
-                if (cleaned.includes(monthNames[i])) { monthIdx = i; break; }
-            }
-            if (monthIdx !== -1) {
-                const numMatches = cleaned.match(/\d+/g);
-                let year = START_YEAR;
-                if (numMatches && numMatches.length > 0) {
-                    const lastNum = parseInt(numMatches[numMatches.length - 1]);
-                    year = lastNum < 100 ? 2000 + lastNum : lastNum;
-                }
-                ntpOffset = (year - START_YEAR) * 12 + monthIdx;
-                ntpDate = new Date(year, monthIdx, 1);
-            } else return 0; 
-        } else {
-            ntpOffset = (ntpDate.getFullYear() - START_YEAR) * 12 + ntpDate.getMonth();
-        }
-
-        const today = new Date();
-        const todayMonthOffset = (today.getFullYear() - START_YEAR) * 12 + today.getMonth();
-
-        if (todayMonthOffset < ntpOffset) return 0;
-
-        const cellVal = String(targetRow[barchartColIdx] || '');
-        const barchartParts = cellVal ? cellVal.split('|').map(p => p.trim()) : [];
-
-        const suspColIdx = headers.findIndex(h => {
-            const c = String(h || '').toUpperCase().replace(/\s/g, '');
-            return c === 'SUSPENSION' || c === 'SUSPENSIONS';
-        });
-        let suspensions = [];
-        if (suspColIdx !== -1) {
-            const suspVal = String(targetRow[suspColIdx] || '');
-            const suspParts = suspVal ? suspVal.split('|').map(p => p.trim()) : [];
-            for (let i = 0; i < suspParts.length; i += 2) {
-                let sDate = suspParts[i] ? new Date(suspParts[i]) : null;
-                let rDate = suspParts[i + 1] ? new Date(suspParts[i + 1]) : null;
-                if (sDate && !isNaN(sDate.getTime())) {
-                    suspensions.push({ suspend: sDate, resume: rDate && !isNaN(rDate.getTime()) ? rDate : null });
-                }
-            }
-        }
-
-        let evalDate = new Date();
-        let totalSuspendedMs = 0;
-        
-        suspensions.forEach(s => {
-            const start = s.suspend > ntpDate ? s.suspend : ntpDate;
-            let end = evalDate;
-            if (s.resume && s.resume < evalDate) end = s.resume;
-
-            if (start < end && start <= evalDate) {
-                totalSuspendedMs += (end.getTime() - start.getTime());
-            }
-        });
-
-        const effectiveDate = new Date(evalDate.getTime() - totalSuspendedMs);
-        const effectiveMonthOffset = (effectiveDate.getFullYear() - START_YEAR) * 12 + effectiveDate.getMonth();
-
-        let totalScheduled = 0;
-        for (let i = ntpOffset; i <= effectiveMonthOffset; i++) {
-            const monthDiff = i - ntpOffset;
-            const monthPerc = parseFloat(barchartParts[monthDiff]) || 0;
-
-            if (i < effectiveMonthOffset) {
-                totalScheduled += monthPerc;
-            } else if (i === effectiveMonthOffset) {
-                const year = START_YEAR + Math.floor(i / 12);
-                const month = i % 12;
-                const daysInMonth = new Date(year, month + 1, 0).getDate();
-                totalScheduled += (monthPerc / daysInMonth) * effectiveDate.getDate();
-            }
-        }
-        return Math.min(100, totalScheduled);
+    function toDayNum(y, m, d) { return Math.floor(Date.UTC(y, m, d) / 86400000); }
+    function dayNumToDate(dayNum) { return new Date(dayNum * 86400000); }
+    function getCurrentDayNum() {
+      const t = new Date();
+      return toDayNum(t.getFullYear(), t.getMonth(), t.getDate());
     }
-	
+    function dayNumToShortStr(dayNum) {
+      const d = dayNumToDate(dayNum);
+      return `${SWA_MONTHS_SHORT[d.getUTCMonth()]} ${d.getUTCDate()}`;
+    }
+    function dayNumToMedStr(dayNum) {
+      const d = dayNumToDate(dayNum);
+      return `${SWA_MONTHS_SHORT[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}`;
+    }
+    function parseAnyDateToDayNum(str) {
+      if (!str) return null;
+      const s = String(str).trim();
+      if (!s) return null;
+      if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+        const [y, m, d] = s.split('-').map(Number);
+        return toDayNum(y, m - 1, d);
+      }
+      const parsed = new Date(s);
+      if (!isNaN(parsed.getTime())) return toDayNum(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
+      return null;
+    }
+
+    function parseSwaVoVal(valStr) {
+      return String(valStr || '').split(',').map(p => {
+        if (p.trim() === '') return '';
+        const parsed = parseFloat(String(p).replace(/[^0-9.-]+/g, ""));
+        return isNaN(parsed) ? 0 : parsed;
+      });
+    }
+    function getSwaLatestVo(valStr) {
+      const arr = parseSwaVoVal(valStr);
+      let activeIdx = 0, activeVal = arr[0] || 0;
+      for (let i = 1; i < arr.length; i++) {
+        if (arr[i] !== '') { activeIdx = i; activeVal = arr[i]; }
+      }
+      return { val: activeVal === '' ? 0 : activeVal, idx: activeIdx, arr };
+    }
+    function parseSwaAccVal(val) {
+      if (!val) return 0;
+      const str = String(val).trim();
+      if (str.includes(',')) {
+        return str.split(',').reduce((sum, p) => {
+          const parsed = parseFloat(p.trim().replace(/[^0-9.-]+/g, ""));
+          return sum + (isNaN(parsed) ? 0 : parsed);
+        }, 0);
+      }
+      const parsed = parseFloat(str.replace(/[^0-9.-]+/g, ""));
+      return isNaN(parsed) ? 0 : parsed;
+    }
+
+    function buildModalItemsMap(itemsRows) {
+      const map = {};
+      if (!itemsRows || itemsRows.length < 1) return map;
+      const hdrs = itemsRows[0].map(h => String(h || '').toUpperCase().trim());
+      const colItemNo = hdrs.findIndex(h => h === 'ITEM NO.' || h === 'ITEM NO' || h === 'ITEM_NO' || h === 'ITEM');
+      const colCost = hdrs.findIndex(h => h === 'UNIT COST' || h === 'UNIT_COST' || h === 'COST' || h === 'RATE');
+      for (let i = 1; i < itemsRows.length; i++) {
+        const r = itemsRows[i];
+        const itemNo = colItemNo !== -1 && r[colItemNo] ? String(r[colItemNo]).trim() : '';
+        if (!itemNo) continue;
+        const unitCost = colCost !== -1 && r[colCost] ? parseFloat(String(r[colCost]).replace(/[^0-9.]/g, '')) || 0 : 0;
+        map[itemNo] = { unitCost };
+      }
+      return map;
+    }
+
+    function buildModalVoInfo(voRows, contractId) {
+      const empty = { amount: 0, voTimeline: [] };
+      if (!voRows || voRows.length < 2) return empty;
+      const hdrs = voRows[0].map(h => String(h || '').toUpperCase().trim());
+      let colCid = hdrs.findIndex(h => h.includes('CONTRACT'));
+      if (colCid === -1) colCid = 0;
+      const colRevCost = hdrs.findIndex(h => h === 'REV. CONTRACT COST' || h === 'REV_CONTRACT_COST' || h === 'REVISED CONTRACT COST');
+      const colCost = hdrs.findIndex(h => h === 'CONTRACT COST' || h === 'CONTRACT_COST' || h === 'COST');
+
+      const voColsMap = {};
+      hdrs.forEach((h, idx) => {
+        const mDate = h.match(/^VO\s*(\d+)\s*DATE$/i);
+        if (mDate) { const n = parseInt(mDate[1], 10); (voColsMap[n] = voColsMap[n] || {}).dateCol = idx; }
+        const mDays = h.match(/^VO\s*(\d+)\s*ADDITIONAL\s*DAYS$/i);
+        if (mDays) { const n = parseInt(mDays[1], 10); (voColsMap[n] = voColsMap[n] || {}).daysCol = idx; }
+      });
+      const voNums = Object.keys(voColsMap).map(Number).sort((a, b) => a - b);
+
+      const target = voRows.slice(1).find(r => String(r[colCid] || '').trim().toLowerCase() === contractId.toLowerCase());
+      if (!target) return empty;
+
+      const revStr = colRevCost !== -1 ? String(target[colRevCost] || '').trim() : '';
+      const costStr = colCost !== -1 ? String(target[colCost] || '').trim() : '';
+      const amount = revStr ? (parseFloat(revStr.replace(/[^0-9.]/g, '')) || 0) : (parseFloat(costStr.replace(/[^0-9.]/g, '')) || 0);
+
+      const voTimeline = [];
+      voNums.forEach(n => {
+        const cfg = voColsMap[n];
+        const dateStr = cfg.dateCol !== undefined && target[cfg.dateCol] ? String(target[cfg.dateCol]).trim() : '';
+        const dateDay = parseAnyDateToDayNum(dateStr);
+        if (dateDay !== null) {
+          const rawDays = cfg.daysCol !== undefined && target[cfg.daysCol] ? String(target[cfg.daysCol]).trim() : '0';
+          const additionalDays = parseInt(rawDays.replace(/[^0-9-]/g, ''), 10) || 0;
+          voTimeline.push({ voNum: n, dateDay, dateStr, additionalDays });
+        }
+      });
+      return { amount, voTimeline };
+    }
+
+    function buildModalPdoInfo(pdoRows, contractId) {
+      if (!pdoRows || pdoRows.length < 2) return {};
+      const hdrs = pdoRows[0].map(h => String(h || '').toUpperCase().trim());
+      const cleanHdrs = hdrs.map(h => h.replace(/[\s\-_]/g, ''));
+      let colCid = cleanHdrs.findIndex(h => h.includes('CONTRACTID') || h === 'CONTRACT' || h.includes('CONTRACT'));
+      if (colCid === -1) colCid = 0;
+      const colNtp = hdrs.findIndex(h => h === 'NTP');
+      const colExpiry = cleanHdrs.findIndex(h => h === 'EXPIRYDATE' || h === 'EXPIRY');
+      const colRevExpiry = cleanHdrs.findIndex(h => h === 'REVISEDEXPIRY' || h === 'REVEXPIRY' || h === 'REVISEDEXPIRYDATE');
+      const colCalDays = cleanHdrs.findIndex(h => h === 'CALENDARDAYS' || h === 'DURATION');
+
+      const target = pdoRows.slice(1).find(r => String(r[colCid] || '').trim().toLowerCase() === contractId.toLowerCase());
+      if (!target) return {};
+      return {
+        ntp: colNtp !== -1 && target[colNtp] ? String(target[colNtp]).trim() : '',
+        expiryDate: colExpiry !== -1 && target[colExpiry] ? String(target[colExpiry]).trim() : '',
+        revisedExpiry: colRevExpiry !== -1 && target[colRevExpiry] ? String(target[colRevExpiry]).trim() : '',
+        calendarDays: colCalDays !== -1 && target[colCalDays] ? parseInt(String(target[colCalDays]).replace(/[^0-9]/g, ''), 10) || 0 : 0
+      };
+    }
+
+    function isDaySuspendedInList(dayNum, susps) {
+      for (const s of susps) {
+        if (dayNum >= s.startDay && dayNum < s.endDay) return true;
+      }
+      return false;
+    }
+
+    function countActiveDaysInRange(startDay, endDay, susps) {
+      if (endDay < startDay) return 0;
+      let count = 0;
+      for (let d = startDay; d <= endDay; d++) {
+        if (!isDaySuspendedInList(d, susps)) count++;
+      }
+      return count;
+    }
+
+    function addActiveDaysForward(startDay, activeCount, susps, maxDay) {
+      if (activeCount <= 0) return Math.min(maxDay, startDay);
+      let d = startDay, rem = activeCount;
+      const limit = maxDay + 365;
+      while (d <= limit) {
+        if (!isDaySuspendedInList(d, susps)) {
+          rem--;
+          if (rem <= 0) return Math.min(maxDay, d);
+        }
+        d++;
+      }
+      return maxDay;
+    }
+
+    function shiftByActiveDays(startDay, activeOffset, susps, maxDay) {
+      let d = startDay, rem = activeOffset;
+      const limit = maxDay + 365;
+      while (d <= limit) {
+        if (!isDaySuspendedInList(d, susps)) {
+          if (rem <= 0) return Math.min(maxDay, d);
+          rem--;
+        }
+        d++;
+      }
+      return maxDay;
+    }
+
+    function computePertCpmCurvesForModal(contractId, targetRow, swaHeaders, itemsLookupMap, voInfo, pdoInfo, fallbackNtpStr, fallbackExpStr) {
+      const pertCol = swaHeaders.findIndex(h => String(h || '').replace(/[\s\-_]/g, '') === 'PERTCPM');
+      if (pertCol === -1 || !targetRow[pertCol]) return null;
+      const pertRaw = String(targetRow[pertCol] || '').trim();
+      if (!pertRaw) return null;
+
+      const cIdColRaw = swaHeaders.findIndex(h => {
+        const clean = h.replace(/[\s\-_]/g, '');
+        return clean === 'CONTRACTID' || clean === 'CONTRACID' || clean === 'CONTRACT';
+      });
+      const cIdCol = cIdColRaw === -1 ? 0 : cIdColRaw;
+      const excludedCols = ['REMARKS', 'BARCHART', 'SUSPENSION', 'TERMINATED', 'PERT CPM', 'PERTCPM', 'PERT_CPM'];
+
+      const baseRawItems = [];
+      for (let c = 0; c < targetRow.length; c++) {
+        if (c === cIdCol) continue;
+        const colHeader = String(swaHeaders[c] || '').trim();
+        if (excludedCols.includes(colHeader.toUpperCase())) continue;
+        const cellVal = String(targetRow[c] || '').trim();
+        if (colHeader.toUpperCase().startsWith('ITEM') && cellVal !== '' && cellVal.includes('|')) {
+          const parts = cellVal.split('|').map(p => p.trim());
+          const itemNo = parts[0] || colHeader;
+          const qtyData = getSwaLatestVo(parts[1]);
+          const costData = getSwaLatestVo(parts[2]);
+          const lookup = itemsLookupMap[itemNo] || { unitCost: 0 };
+          let unitCost = costData.val;
+          if (unitCost === 0 && costData.arr[0] === 0) unitCost = lookup.unitCost || 0;
+          const qty = qtyData.val || 0;
+          const hasSwaAccomplishment = parts.slice(7).some(p => parseSwaAccVal(p) > 0);
+          baseRawItems.push({
+            itemNo, unitCost, qty,
+            contractCost: Math.round((qty * unitCost) * 100) / 100,
+            weightPct: 0,
+            segments: [{ startDay: 0, endDay: 0 }],
+            qtyArr: qtyData.arr,
+            costArr: costData.arr,
+            defaultUnitCost: lookup.unitCost || 0,
+            hasSwaAccomplishment
+          });
+        }
+      }
+      if (baseRawItems.length === 0) return null;
+
+      let ntpDay = parseAnyDateToDayNum(pdoInfo.ntp || fallbackNtpStr);
+      if (ntpDay === null) return null;
+
+      let origExpDay = parseAnyDateToDayNum(pdoInfo.expiryDate || fallbackExpStr);
+      if (origExpDay === null && pdoInfo.calendarDays > 0) origExpDay = ntpDay + pdoInfo.calendarDays - 1;
+      if (origExpDay === null) origExpDay = ntpDay + 150;
+      if (origExpDay < ntpDay) origExpDay = ntpDay + 30;
+      const revExpFromPdo = parseAnyDateToDayNum(pdoInfo.revisedExpiry);
+
+      // Parse suspensions
+      const suspCol = swaHeaders.findIndex(h => String(h || '').replace(/\s/g, '') === 'SUSPENSION' || String(h || '').replace(/\s/g, '') === 'SUSPENSIONS');
+      const suspParts = (suspCol !== -1 && targetRow[suspCol]) ? String(targetRow[suspCol]).split('|').map(p => p.trim()) : [];
+      const currentDay = getCurrentDayNum();
+      const rawSusps = [];
+      let pairIdx = 1;
+      for (let i = 0; i < suspParts.length; i += 2) {
+        const sDay = parseAnyDateToDayNum(suspParts[i]);
+        if (sDay === null) continue;
+        const rDay = parseAnyDateToDayNum(suspParts[i + 1]);
+        if (rDay !== null) {
+          if (rDay > sDay) rawSusps.push({ index: pairIdx++, startDay: sDay, endDay: rDay, hasResume: true, resumeDay: rDay });
+        } else {
+          rawSusps.push({ index: pairIdx++, startDay: sDay, endDay: Math.max(sDay, currentDay), hasResume: false, resumeDay: currentDay });
+        }
+      }
+
+      // Match VO events with SWA item indices
+      const populatedIndices = new Set();
+      baseRawItems.forEach(it => {
+        for (let k = 1; k <= 6; k++) {
+          const q = (it.qtyArr || [])[k], c = (it.costArr || [])[k];
+          if ((q !== undefined && q !== '') || (c !== undefined && c !== '')) populatedIndices.add(k);
+        }
+      });
+      const voEvents = (voInfo.voTimeline || []).map((vo, idx) => {
+        let swaVoIdx = vo.voNum;
+        if (idx === voInfo.voTimeline.length - 1 && !populatedIndices.has(vo.voNum) && populatedIndices.has(6)) swaVoIdx = 6;
+        return { type: 'VO', date: vo.dateDay, voNum: vo.voNum, voIdx: swaVoIdx, additionalDays: vo.additionalDays || 0 };
+      });
+
+      const revisionEvents = [
+        ...rawSusps.map(s => ({ type: 'SUSP', date: s.startDay, order: 0, susp: s })),
+        ...voEvents.map(v => ({ ...v, order: 1 }))
+      ].sort((a, b) => (a.date - b.date) || (a.order - b.order));
+
+      const revisionsCount = revisionEvents.length > 0 ? revisionEvents.length : ((revExpFromPdo !== null && revExpFromPdo > origExpDay) ? 1 : 0);
+
+      const getRevTimelineInfo = (revIdx) => {
+        if (revIdx === 0) return { expDay: origExpDay, suspensions: [] };
+        const eventsUpTo = revisionEvents.slice(0, revIdx);
+        const subSusps = eventsUpTo.filter(ev => ev.type === 'SUSP').map(ev => ev.susp);
+        const subVos = eventsUpTo.filter(ev => ev.type === 'VO');
+        let extraDays = 0;
+        subSusps.forEach(s => {
+          const oS = Math.max(ntpDay, s.startDay);
+          const oE = s.hasResume ? Math.min(origExpDay + 365, s.endDay) : s.endDay;
+          if (oE > oS) extraDays += (oE - oS);
+        });
+        subVos.forEach(v => { extraDays += (v.additionalDays || 0); });
+        let expDay = origExpDay + extraDays;
+        if ((eventsUpTo.length === 0 || (revIdx === revisionsCount && extraDays === 0)) && revExpFromPdo !== null && revExpFromPdo >= origExpDay) {
+          expDay = revExpFromPdo;
+        }
+        return {
+          expDay,
+          suspensions: subSusps.map(s => ({ ...s, endDay: s.hasResume ? s.endDay : Math.max(s.startDay, s.resumeDay || currentDay) }))
+        };
+      };
+
+      const getRevFreezeSpec = (revIdx) => {
+        if (!revIdx || revIdx <= 0) return null;
+        const ev = revisionEvents[revIdx - 1];
+        if (!ev) return null;
+        const info = getRevTimelineInfo(revIdx);
+        if (ev.type === 'SUSP') {
+          const s = ev.susp;
+          const resumeDay = s.hasResume ? s.resumeDay : Math.max(s.startDay, s.resumeDay || currentDay);
+          const minPostDay = Math.max(ntpDay, Math.min(info.expDay, resumeDay));
+          return { type: 'SUSP', freezeDate: s.startDay, minPostDay, expDay: info.expDay };
+        }
+        const voDate = Math.max(ntpDay, Math.min(info.expDay, ev.date));
+        return { type: 'VO', freezeDate: voDate, minPostDay: voDate, expDay: info.expDay };
+      };
+
+      // Parse saved Pert CPM buckets
+      const buckets = { 0: [] };
+      pertRaw.split('|').forEach(entry => {
+        if (!entry || entry.startsWith('@ACTIVE_REV~')) return;
+        const m = entry.match(/^R(\d+)::(.*)$/);
+        if (m) {
+          const rIdx = parseInt(m[1], 10);
+          (buckets[rIdx] = buckets[rIdx] || []).push(m[2]);
+        } else {
+          buckets[0].push(entry);
+        }
+      });
+
+      const revSnapshots = {};
+      let hasAnySavedBars = false;
+
+      for (let r = 0; r <= revisionsCount; r++) {
+        const prevItems = r > 0 && revSnapshots[r - 1] ? revSnapshots[r - 1].items : null;
+        const prevByNo = {};
+        (prevItems || []).forEach(p => { prevByNo[p.itemNo] = p; });
+
+        let activeVoIdx = 0;
+        if (r > 0) revisionEvents.slice(0, r).forEach(ev => { if (ev.type === 'VO') activeVoIdx = ev.voIdx; });
+        const curEv = r > 0 ? revisionEvents[r - 1] : null;
+
+        const items = [];
+        baseRawItems.forEach(base => {
+          const qtyArr = base.qtyArr || [base.qty];
+          const costArr = base.costArr || [base.unitCost];
+          let qty = 0, hasAny = false;
+          for (let k = 0; k <= activeVoIdx; k++) {
+            if (qtyArr[k] !== undefined && qtyArr[k] !== '') { qty = parseFloat(qtyArr[k]) || 0; hasAny = true; }
+          }
+          let unitCost = base.defaultUnitCost || 0;
+          for (let k = 0; k <= activeVoIdx; k++) {
+            if (costArr[k] !== undefined && costArr[k] !== '') unitCost = parseFloat(costArr[k]) || 0;
+          }
+          const origQ = parseFloat(qtyArr[0] || 0) || 0;
+          const origC = parseFloat(costArr[0] || 0) || 0;
+          const isExtraLater = (origQ === 0 && origC === 0 && !hasAny) || (origQ === 0 && qty === 0 && !base.hasSwaAccomplishment);
+          if (r === 0 && origQ <= 0 && !base.hasSwaAccomplishment) return;
+          if (r > 0 && isExtraLater && !prevByNo[base.itemNo]) return;
+
+          const prevIt = prevByNo[base.itemNo];
+          let hadPrior = Boolean(base.hasSwaAccomplishment);
+          if (!hadPrior && prevIt) {
+            if (curEv && curEv.type === 'VO') hadPrior = prevIt.segments.some(s => s.startDay < curEv.date) && (prevIt.qty > 0);
+            else hadPrior = prevIt.qty > 0;
+          }
+          if (qty <= 0 && !hadPrior) return;
+
+          const contractCost = Math.round((qty * unitCost) * 100) / 100;
+          items.push({
+            itemNo: base.itemNo, qty, unitCost, contractCost, weightPct: 0,
+            segments: [{ startDay: ntpDay, endDay: ntpDay }],
+            isNewInRev: Boolean(r > 0 && !prevIt && curEv && curEv.type === 'VO')
+          });
+        });
+
+        const totalCost = items.reduce((s, it) => s + it.contractCost, 0);
+        items.forEach(it => { it.weightPct = totalCost > 0 ? (it.contractCost / totalCost) * 100 : 0; });
+
+        const info = getRevTimelineInfo(r);
+        const prevInfo = r > 0 ? getRevTimelineInfo(r - 1) : null;
+        const spec = getRevFreezeSpec(r);
+
+        // Inherit mapped segments from previous revision
+        if (r > 0 && prevItems && spec) {
+          items.forEach(it => {
+            const p = prevByNo[it.itemNo];
+            if (!p) {
+              it.segments = [{ startDay: spec.minPostDay, endDay: Math.max(spec.minPostDay, info.expDay) }];
+              return;
+            }
+            it.segments = p.segments.map(pSeg => {
+              if (pSeg.endDay < spec.freezeDate) return { startDay: pSeg.startDay, endDay: pSeg.endDay };
+              const totPrev = Math.max(1, countActiveDaysInRange(pSeg.startDay, pSeg.endDay, prevInfo.suspensions));
+              if (pSeg.startDay < spec.freezeDate && pSeg.endDay >= spec.freezeDate) {
+                const preAct = countActiveDaysInRange(pSeg.startDay, spec.freezeDate - 1, prevInfo.suspensions);
+                const remAct = Math.max(0, totPrev - preAct);
+                const eDay = remAct > 0 ? addActiveDaysForward(spec.minPostDay, remAct, info.suspensions, spec.expDay) : spec.minPostDay;
+                return { startDay: pSeg.startDay, endDay: Math.max(spec.minPostDay, eDay) };
+              }
+              const off = countActiveDaysInRange(spec.freezeDate, pSeg.startDay - 1, prevInfo.suspensions);
+              const sDay = shiftByActiveDays(spec.minPostDay, off, info.suspensions, spec.expDay);
+              const eDay = addActiveDaysForward(sDay, totPrev, info.suspensions, spec.expDay);
+              return { startDay: sDay, endDay: Math.max(sDay, eDay) };
+            });
+          });
+        }
+
+        // Apply saved Pert CPM entries for this revision
+        const savedMap = {};
+        const customSet = new Set();
+        let savedMinPostDay = null;
+        (buckets[r] || []).forEach(entry => {
+          const segs = entry.split('~');
+          if (segs.length < 2) return;
+          const key = segs[0].trim();
+          if (key === '@REV_CUSTOM') { (segs[1] || '').split(';').forEach(n => { if (n.trim()) customSet.add(n.trim()); }); return; }
+          if (key === '@REV_MINPOST') { savedMinPostDay = parseAnyDateToDayNum(segs[1]); return; }
+          if (key.startsWith('@') || segs.length < 3) return;
+          const list = [];
+          for (let i = 1; i + 1 < segs.length; i += 2) {
+            const s = parseAnyDateToDayNum(segs[i]), e = parseAnyDateToDayNum(segs[i + 1]);
+            if (s !== null && e !== null) list.push({ startDay: Math.min(s, e), endDay: Math.max(s, e) });
+          }
+          if (list.length > 0) savedMap[key] = list;
+        });
+
+        if (Object.keys(savedMap).length > 0) hasAnySavedBars = true;
+
+        items.forEach(it => {
+          const savedSegs = savedMap[it.itemNo];
+          if (!savedSegs) return;
+          if (r === 0 || customSet.has(it.itemNo) || it.isNewInRev) {
+            const delta = (r > 0 && spec && savedMinPostDay !== null) ? (spec.minPostDay - savedMinPostDay) : 0;
+            it.segments = savedSegs.map(s => {
+              let sd = s.startDay, ed = s.endDay;
+              if (r > 0 && delta !== 0 && savedMinPostDay !== null) {
+                if (sd >= savedMinPostDay) sd += delta;
+                if (ed >= savedMinPostDay) ed += delta;
+              }
+              sd = Math.max(ntpDay, Math.min(info.expDay, sd));
+              ed = Math.max(sd, Math.min(info.expDay, ed));
+              return { startDay: sd, endDay: ed };
+            });
+          }
+        });
+
+        revSnapshots[r] = { items, info };
+      }
+
+      if (!hasAnySavedBars) return null;
+
+      // Compute daily % map per revision (matching SWA.html computeItemDailyPctMap)
+      const computeItemDailyMap = (item, revIdx, itemIdx) => {
+        const map = {};
+        const info = revSnapshots[revIdx].info;
+        const collectActive = (minD = -Infinity) => {
+          const set = new Set();
+          item.segments.forEach(s => {
+            for (let d = Math.max(s.startDay, minD); d <= s.endDay; d++) {
+              if (!isDaySuspendedInList(d, info.suspensions)) set.add(d);
+            }
+          });
+          return Array.from(set).sort((a, b) => a - b);
+        };
+        if (revIdx <= 0) {
+          const act = collectActive();
+          if (act.length > 0) {
+            const rate = item.weightPct / act.length;
+            act.forEach(d => { map[d] = rate; });
+          }
+          return map;
+        }
+        const spec = getRevFreezeSpec(revIdx);
+        const prevSnap = revSnapshots[revIdx - 1];
+        if (!spec || !prevSnap) {
+          const act = collectActive();
+          if (act.length > 0) {
+            const rate = item.weightPct / act.length;
+            act.forEach(d => { map[d] = rate; });
+          }
+          return map;
+        }
+        const prevItem = (prevSnap.items[itemIdx] && prevSnap.items[itemIdx].itemNo === item.itemNo)
+          ? prevSnap.items[itemIdx]
+          : prevSnap.items.find(p => p.itemNo === item.itemNo);
+        let fixedPct = 0;
+        if (prevItem) {
+          const prevMap = computeItemDailyMap(prevItem, revIdx - 1, itemIdx);
+          Object.keys(prevMap).forEach(dStr => {
+            const d = Number(dStr);
+            if (d < spec.freezeDate) { map[d] = prevMap[d]; fixedPct += prevMap[d]; }
+          });
+        }
+        const remPct = Math.max(0, item.weightPct - fixedPct);
+        if (remPct > 1e-9) {
+          const postAct = collectActive(spec.minPostDay);
+          if (postAct.length > 0) {
+            const postRate = remPct / postAct.length;
+            postAct.forEach(d => { map[d] = postRate; });
+          }
+        }
+        return map;
+      };
+
+      const buildDailyCumArray = (revIdx) => {
+        const snap = revSnapshots[revIdx];
+        const dailyMap = {};
+        snap.items.forEach((it, idx) => {
+          const m = computeItemDailyMap(it, revIdx, idx);
+          Object.keys(m).forEach(dStr => {
+            const d = Math.max(ntpDay, Math.min(snap.info.expDay, Number(dStr)));
+            dailyMap[d] = (dailyMap[d] || 0) + m[d];
+          });
+        });
+        const arr = [];
+        let cum = 0;
+        for (let d = ntpDay; d <= snap.info.expDay; d++) {
+          cum += (dailyMap[d] || 0);
+          arr.push(Math.round(Math.max(0, Math.min(100, cum)) * 100) / 100);
+        }
+        return arr;
+      };
+
+      return {
+        ntpDay,
+        origExpDay,
+        latestExpDay: revSnapshots[revisionsCount].info.expDay,
+        revisionsCount,
+        origDailyCum: buildDailyCumArray(0),
+        revDailyCum: buildDailyCumArray(revisionsCount)
+      };
+    }
+
+    // Legacy Monthly Fallback (for contracts whose BarChart is still old monthly format)
+    function calculateExactScheduledPercentage(targetRow, headers, ntpStr) {
+      const barchartColIdx = headers.findIndex(h => {
+        const c = String(h || '').toUpperCase().replace(/\s/g, '');
+        return c === 'BARCHART' || c === 'SCHEDULE' || c === 'SCHED';
+      });
+      if (barchartColIdx === -1) return 0;
+
+      let ntpDate = new Date(ntpStr);
+      let ntpOffset = 0;
+
+      if (isNaN(ntpDate.getTime())) {
+        const cleaned = (ntpStr || '').toLowerCase().trim();
+        const monthNames = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+        let monthIdx = -1;
+        for (let i = 0; i < 12; i++) {
+          if (cleaned.includes(monthNames[i])) { monthIdx = i; break; }
+        }
+        if (monthIdx !== -1) {
+          const numMatches = cleaned.match(/\d+/g);
+          let year = SWA_START_YEAR;
+          if (numMatches && numMatches.length > 0) {
+            const lastNum = parseInt(numMatches[numMatches.length - 1], 10);
+            year = lastNum < 100 ? 2000 + lastNum : lastNum;
+          }
+          ntpOffset = (year - SWA_START_YEAR) * 12 + monthIdx;
+          ntpDate = new Date(year, monthIdx, 1);
+        } else return 0;
+      } else {
+        ntpOffset = (ntpDate.getFullYear() - SWA_START_YEAR) * 12 + ntpDate.getMonth();
+      }
+
+      const today = new Date();
+      const todayMonthOffset = (today.getFullYear() - SWA_START_YEAR) * 12 + today.getMonth();
+      if (todayMonthOffset < ntpOffset) return 0;
+
+      const cellVal = String(targetRow[barchartColIdx] || '');
+      const barchartParts = cellVal ? cellVal.split('|').map(p => p.trim()) : [];
+
+      const suspColIdx = headers.findIndex(h => {
+        const c = String(h || '').toUpperCase().replace(/\s/g, '');
+        return c === 'SUSPENSION' || c === 'SUSPENSIONS';
+      });
+      const suspensions = [];
+      if (suspColIdx !== -1) {
+        const suspVal = String(targetRow[suspColIdx] || '');
+        const suspParts = suspVal ? suspVal.split('|').map(p => p.trim()) : [];
+        for (let i = 0; i < suspParts.length; i += 2) {
+          const sDate = suspParts[i] ? new Date(suspParts[i]) : null;
+          const rDate = suspParts[i + 1] ? new Date(suspParts[i + 1]) : null;
+          if (sDate && !isNaN(sDate.getTime())) {
+            suspensions.push({ suspend: sDate, resume: rDate && !isNaN(rDate.getTime()) ? rDate : null });
+          }
+        }
+      }
+
+      const evalDate = new Date();
+      let totalSuspendedMs = 0;
+      suspensions.forEach(s => {
+        const start = s.suspend > ntpDate ? s.suspend : ntpDate;
+        let end = evalDate;
+        if (s.resume && s.resume < evalDate) end = s.resume;
+        if (start < end && start <= evalDate) totalSuspendedMs += (end.getTime() - start.getTime());
+      });
+
+      const effectiveDate = new Date(evalDate.getTime() - totalSuspendedMs);
+      const effectiveMonthOffset = (effectiveDate.getFullYear() - SWA_START_YEAR) * 12 + effectiveDate.getMonth();
+
+      let totalScheduled = 0;
+      for (let i = ntpOffset; i <= effectiveMonthOffset; i++) {
+        const monthDiff = i - ntpOffset;
+        const monthPerc = parseFloat(barchartParts[monthDiff]) || 0;
+        if (i < effectiveMonthOffset) {
+          totalScheduled += monthPerc;
+        } else if (i === effectiveMonthOffset) {
+          const year = SWA_START_YEAR + Math.floor(i / 12);
+          const month = i % 12;
+          const daysInMonth = new Date(year, month + 1, 0).getDate();
+          totalScheduled += (monthPerc / daysInMonth) * effectiveDate.getDate();
+        }
+      }
+      return Math.min(100, totalScheduled);
+    }
+
+    function buildLegacyMonthlyDailyArray(barChartRaw, scheduleRaw, ntpDay, suspEvents) {
+      const ntpD = dayNumToDate(ntpDay);
+      const ntpY = ntpD.getUTCFullYear();
+      const ntpM = ntpD.getUTCMonth();
+
+      const barLength = Math.max(barChartRaw.length, scheduleRaw.length);
+      if (barLength === 0) return [];
+
+      const monthlyInc = [];
+      let prevSched = 0;
+      for (let m = 0; m < barLength; m++) {
+        let inc = 0;
+        if (barChartRaw.length > 0 && barChartRaw.some(v => v !== null)) {
+          inc = barChartRaw[m] !== null ? barChartRaw[m] : 0;
+        } else if (scheduleRaw.length > 0 && scheduleRaw.some(v => v !== null)) {
+          const curr = scheduleRaw[m] !== null ? scheduleRaw[m] : prevSched;
+          inc = Math.max(0, curr - prevSched);
+          prevSched = curr;
+        }
+        monthlyInc.push(inc);
+      }
+
+      const currentDay = getCurrentDayNum();
+      const susps = suspEvents.map(s => {
+        const sd = parseAnyDateToDayNum(s.start);
+        const ed = s.end ? parseAnyDateToDayNum(s.end) : currentDay;
+        return sd !== null ? { startDay: sd, endDay: Math.max(sd, ed ?? sd) } : null;
+      }).filter(Boolean);
+
+      const dailyIncrements = [];
+      for (let m = 0; m < monthlyInc.length; m++) {
+        const mStart = Math.max(ntpDay, toDayNum(ntpY, ntpM + m, 1));
+        const mEnd = toDayNum(ntpY, ntpM + m + 1, 0);
+        const days = Math.max(1, mEnd - mStart + 1);
+        const perDay = monthlyInc[m] / days;
+        for (let k = 0; k < days; k++) dailyIncrements.push(perDay);
+      }
+
+      const out = [];
+      let idx = 0, cum = 0, d = ntpDay;
+      while (idx < dailyIncrements.length && out.length < 2000) {
+        if (!isDaySuspendedInList(d, susps)) {
+          cum = Math.min(100, cum + dailyIncrements[idx]);
+          idx++;
+        }
+        out.push(Math.round(cum * 100) / 100);
+        d++;
+      }
+      return out;
+    }
+
     async function loadAndRenderSCurve(contractId, ntpStr, expStr, containerEl, forceFetch = false) {
       if (!contractId) {
         containerEl.innerHTML = `<div style="text-align:center; padding:15px; color:#64748b; font-weight:800;">No contract ID provided.</div>`;
         return;
       }
 
-      const rows = await fetchSwaRawData(forceFetch);
-      if (!rows || rows.length < 2) {
+      const dataset = await fetchSwaRawData(forceFetch);
+      if (!dataset || !dataset.swaRows || dataset.swaRows.length < 2) {
         containerEl.innerHTML = `
           <div class="scurve-header"><div class="scurve-title">📈 S-Curve Accomplishment</div></div>
           <div style="text-align:center; padding:20px; color:#94a3b8; font-weight:800;">Unable to connect to SWA spreadsheet database.</div>`;
         return;
       }
 
+      const rows = dataset.swaRows;
       const headers = rows[0].map(h => String(h || '').trim().toUpperCase());
-      const findH = (...kList) => headers.findIndex(h => kList.some(k => h === k.toUpperCase() || h.replace(/\s/g,'') === k.toUpperCase().replace(/\s/g,'')));
+      const findH = (...kList) => headers.findIndex(h => kList.some(k => h === k.toUpperCase() || h.replace(/\s/g, '') === k.toUpperCase().replace(/\s/g, '')));
 
-      // Robust Contract ID Column Lookup (Handles "Contrac ID" typo in sheet)
       const cIdColRaw = headers.findIndex(h => {
         const clean = h.replace(/[\s\-_]/g, '');
         return clean === 'CONTRACTID' || clean === 'CONTRACID' || clean === 'CONTRACT';
       });
-      const cIdCol = cIdColRaw === -1 ? 0 : cIdColRaw; // Fallback to column A if completely butchered
+      const cIdCol = cIdColRaw === -1 ? 0 : cIdColRaw;
 
-      const weeklyCol    = findH('WEEKLY(%)', 'WEEKLY (%)', 'WEEKLY');
-      const schedCol     = findH('SCHEDULE', 'SCHED');
-      const barChartCol  = findH('BARCHART', 'BAR CHART');
-      const pcmaCol      = findH('PCMA', 'PCMA(%)', 'PCMA PROGRESS');
-      const suspCol      = findH('SUSPENSION', 'SUSPENSIONS');
-      const termCol      = findH('TERMINATED', 'TERMINATION', 'TERMINATION DATE');
+      const weeklyCol   = findH('WEEKLY(%)', 'WEEKLY (%)', 'WEEKLY');
+      const schedCol    = findH('SCHEDULE', 'SCHED');
+      const barChartCol = findH('BARCHART', 'BAR CHART');
+      const pcmaCol     = findH('PCMA', 'PCMA(%)', 'PCMA PROGRESS');
+      const suspCol     = findH('SUSPENSION', 'SUSPENSIONS');
+      const termCol     = findH('TERMINATED', 'TERMINATION', 'TERMINATION DATE');
 
       const targetRow = rows.slice(1).find(r => String(r[cIdCol] || '').trim().toLowerCase() === contractId.toLowerCase());
-
       if (!targetRow) {
         containerEl.innerHTML = `
           <div class="scurve-header"><div class="scurve-title">📈 S-Curve Accomplishment</div></div>
@@ -1089,7 +1662,6 @@
         return;
       }
 
-      // Parse Pipe Series for Monthly Data
       const parsePipeSeries = (colIdx) => {
         if (colIdx === -1 || !targetRow[colIdx]) return [];
         const raw = String(targetRow[colIdx] || '').trim();
@@ -1100,267 +1672,269 @@
         });
       };
 
-      // Parse Weekly Data into flattened array (SWA format)
-      const parseWeeklySeries = (colIdx) => {
+      const parseWeeklyMatrix = (colIdx) => {
         if (colIdx === -1 || !targetRow[colIdx]) return [];
         const raw = String(targetRow[colIdx] || '').trim();
         if (!raw) return [];
-        const weeks = [];
-        let lastActual = null; // Track the previous Actual Accomplishment
-
+        const monthsMatrix = [];
+        let lastActual = null;
         raw.split('|').forEach(monthStr => {
           const parts = monthStr.split(',');
-          for(let i=0; i<4; i++) {
+          const mArr = [];
+          for (let i = 0; i < 4; i++) {
             if (parts[i] && parts[i].trim() !== '') {
-                const cellValue = parts[i].trim().toUpperCase();
-                
-                if (cellValue === 'N') {
-                    // If the value is "N", adopt the previous actual accomplishment
-                    weeks.push(lastActual);
-                } else {
-                    // Otherwise parse normally and update the last actual variable
-                    const parsed = parseFloat(String(parts[i]).replace(/[^0-9.-]+/g, ''));
-                    const val = isNaN(parsed) ? null : parsed;
-                    weeks.push(val);
-                    if (val !== null) lastActual = val;
-                }
+              const cellValue = parts[i].trim().toUpperCase();
+              if (cellValue === 'N') {
+                mArr.push(lastActual !== null ? lastActual : 0);
+              } else {
+                const parsed = parseFloat(String(parts[i]).replace(/[^0-9.-]+/g, ''));
+                const val = isNaN(parsed) ? null : parsed;
+                mArr.push(val);
+                if (val !== null) lastActual = val;
+              }
             } else {
-                weeks.push(null);
+              mArr.push(null);
             }
           }
+          monthsMatrix.push(mArr);
         });
-        return weeks;
+        return monthsMatrix;
       };
 
-      const scheduleRaw      = parsePipeSeries(schedCol);
-      const barChartRaw      = parsePipeSeries(barChartCol);
-      const pcmaRaw          = parsePipeSeries(pcmaCol);
+      const scheduleRaw = parsePipeSeries(schedCol);
+      const barChartRaw = parsePipeSeries(barChartCol);
+      const pcmaRaw     = parsePipeSeries(pcmaCol);
+      const actualMatrix = parseWeeklyMatrix(weeklyCol);
 
-      // Extract Weekly Actuals & PCMA
-      const actualSeries = parseWeeklySeries(weeklyCol);
-      let pcmaSeries = [];
-      for (let m = 0; m < pcmaRaw.length; m++) {
-          pcmaSeries.push(null, null, null, pcmaRaw[m]);
-      }
-
-      // Parse Suspensions, Terminations, and NTP Date first for dynamic shifting
       const suspRaw = suspCol > -1 ? String(targetRow[suspCol] || '').trim() : '';
       const termRaw = termCol > -1 ? String(targetRow[termCol] || '').trim() : '';
 
-      let suspensionEvents = [];
+      const suspensionEvents = [];
       if (suspRaw) {
-          const parts = suspRaw.split('|').map(p => p.trim());
-          // Loop through parts by pairs of 2 (Suspension, Resume)
-          for (let i = 0; i < parts.length; i += 2) {
-              const sStart = parts[i] ? parts[i] : null;
-              const sEnd = (i + 1 < parts.length && parts[i + 1]) ? parts[i + 1] : null;
-              
-              if (sStart) {
-                  suspensionEvents.push({
-                      start: sStart,
-                      end: sEnd
-                  });
-              }
-          }
+        const parts = suspRaw.split('|').map(p => p.trim());
+        for (let i = 0; i < parts.length; i += 2) {
+          const sStart = parts[i] || null;
+          const sEnd = (i + 1 < parts.length && parts[i + 1]) ? parts[i + 1] : null;
+          if (sStart) suspensionEvents.push({ start: sStart, end: sEnd });
+        }
       }
 
-      let ntpDate = null;
-      if (ntpStr) {
-        const d = new Date(ntpStr);
-        if (!isNaN(d.getTime())) ntpDate = d;
+      const itemsLookupMap = buildModalItemsMap(dataset.itemsRows);
+      const voInfo = buildModalVoInfo(dataset.voRows, contractId);
+      const pdoInfo = buildModalPdoInfo(dataset.pdoRows, contractId);
+      const activeNtpStr = pdoInfo.ntp || ntpStr;
+
+      let ntpDay = parseAnyDateToDayNum(activeNtpStr);
+      if (ntpDay === null) ntpDay = getCurrentDayNum();
+
+      // Detect whether BarChart column uses the new Daily Cumulative format (NTP = Day 1)
+      const nonNullBc = barChartRaw.filter(v => v !== null);
+      const isMonotonicCum = nonNullBc.length >= 10 && nonNullBc.every((v, i) => i === 0 || v >= nonNullBc[i - 1] - 0.05);
+      const lastBcVal = nonNullBc.length > 0 ? nonNullBc[nonNullBc.length - 1] : 0;
+      const isDailyBarChart = isMonotonicCum && lastBcVal >= 90;
+
+      // Compute Pert CPM daily curves (Orig. S-Curve vs Rev. S-Curve)
+      const pertCurves = computePertCpmCurvesForModal(
+        contractId, targetRow, headers, itemsLookupMap, voInfo, pdoInfo, activeNtpStr, expStr
+      );
+
+      let plannedDailyCum = [];
+      let origDailyCum = null;
+      let exactSched = 0;
+      const todayDay = getCurrentDayNum();
+
+      const lookupDailyCum = (arr, dayNum) => {
+        if (!arr || arr.length === 0) return null;
+        if (dayNum < ntpDay) return 0;
+        const idx = dayNum - ntpDay;
+        if (idx >= arr.length) return arr[arr.length - 1];
+        return arr[idx];
+      };
+
+      if (isDailyBarChart) {
+        // 1a. Primary: Daily Cumulative BarChart (NTP = Day 1)
+        plannedDailyCum = barChartRaw.map(v => v === null ? 0 : Math.max(0, Math.min(100, v)));
+        exactSched = lookupDailyCum(plannedDailyCum, todayDay) ?? 0;
+        if (pertCurves && pertCurves.revisionsCount > 0) {
+          origDailyCum = pertCurves.origDailyCum;
+        }
+      } else if (pertCurves && pertCurves.revDailyCum.length > 0) {
+        // 1b-alt: Pert CPM present even if BarChart column hasn't been synced yet
+        plannedDailyCum = pertCurves.revDailyCum;
+        exactSched = lookupDailyCum(plannedDailyCum, todayDay) ?? 0;
+        if (pertCurves.revisionsCount > 0) {
+          origDailyCum = pertCurves.origDailyCum;
+        }
+      } else {
+        // 1b. Legacy Monthly Fallback
+        exactSched = calculateExactScheduledPercentage(targetRow, headers, activeNtpStr);
+        plannedDailyCum = buildLegacyMonthlyDailyArray(barChartRaw, scheduleRaw, ntpDay, suspensionEvents);
       }
-
-      // Map Suspensions to Week Indices (1 month = 4 weeks ~ 30 days => 1 week = 7.5 days)
-      let suspensionWeeks = [];
-      if (ntpDate) {
-        suspensionEvents.forEach(s => {
-          const dStart = new Date(s.start);
-          const dEnd = s.end ? new Date(s.end) : null;
-          if (!isNaN(dStart.getTime())) {
-            const startDays = (dStart - ntpDate) / (1000 * 60 * 60 * 24);
-            const startWeek = Math.max(0, startDays / 7.5);
-            let endWeek = Infinity; // Assumes ongoing if no end date
-            if (dEnd && !isNaN(dEnd.getTime())) {
-                const endDays = (dEnd - ntpDate) / (1000 * 60 * 60 * 24);
-                endWeek = Math.max(startWeek, endDays / 7.5);
-            }
-            suspensionWeeks.push({ start: startWeek, end: endWeek });
-          }
-        });
-      }
-
-      // 1. Build Base Schedule Increments (assuming no suspensions)
-      let baseIncrements = [];
-      let barLength = Math.max(barChartRaw.length, scheduleRaw.length);
-      let prevSched = 0;
-      
-      for (let m = 0; m < barLength; m++) {
-          let inc = 0;
-          if (barChartRaw.length > 0 && barChartRaw.some(v => v !== null)) {
-              inc = barChartRaw[m] !== null ? barChartRaw[m] : 0;
-          } else if (scheduleRaw.length > 0 && scheduleRaw.some(v => v !== null)) {
-              let curr = scheduleRaw[m] !== null ? scheduleRaw[m] : prevSched;
-              inc = Math.max(0, curr - prevSched);
-              prevSched = curr;
-          }
-          // Break monthly increment into 4 weekly steps (7/30, 7/30, 7/30, 9/30 interpolation equivalent)
-          baseIncrements.push(inc * 7/30, inc * 7/30, inc * 7/30, inc * 9/30);
-      }
-
-      // 2. Generate Planned Series by applying suspensions dynamically (Horizontal Shift)
-      let plannedSeries = [];
-      let baseIdx = 0;
-      let cumPlan = 0;
-      let targetWeeks = Math.max(actualSeries.length, pcmaSeries.length, baseIncrements.length);
-      let w = 0;
-
-      while (true) {
-          let isSuspended = suspensionWeeks.some(susp => w >= susp.start && w < susp.end);
-
-          if (isSuspended) {
-              // Plot horizontally (flatline) during suspension
-              plannedSeries.push(Math.round(cumPlan * 100) / 100);
-          } else {
-              // Consume base schedule increment
-              if (baseIdx < baseIncrements.length) {
-                  cumPlan += baseIncrements[baseIdx];
-                  baseIdx++;
-              }
-              cumPlan = Math.min(100, cumPlan); // Cap at 100%
-              plannedSeries.push(Math.round(cumPlan * 100) / 100);
-          }
-          
-          w++;
-          
-          // Stop when all base schedule is drawn AND we covered the current timeline
-          if (baseIdx >= baseIncrements.length && w >= targetWeeks) break;
-          
-          // Stop if project is currently indefinitely suspended and we've reached the edge of recorded timeline
-          let isInInfiniteSuspension = suspensionWeeks.some(susp => w >= susp.start && susp.end === Infinity);
-          if (isInInfiniteSuspension && w >= targetWeeks) break;
-          
-          // Absolute fallback to prevent infinite charting loop (~10 years max shift)
-          if (w > 500) break;
-      }
-
-      // Calculate exact scheduled % using SWA.html logic
-      const exactSched = calculateExactScheduledPercentage(targetRow, headers, ntpStr);
 
       renderSCurveSVG(containerEl, {
-        ntpDate: ntpDate,
-        planned: plannedSeries,
-        actual: actualSeries,
-        pcma: pcmaSeries,
+        ntpDay,
+        todayDay,
+        plannedDailyCum,
+        origDailyCum,
+        actualMatrix,
+        pcmaRaw,
         suspensions: suspensionEvents,
         terminated: termRaw,
-        exactSched: exactSched
+        exactSched
       });
     }
 
     function renderSCurveSVG(container, data) {
-      const { ntpDate, planned, actual, pcma, suspensions, terminated, exactSched } = data;
+      const { ntpDay, todayDay, plannedDailyCum, origDailyCum, actualMatrix, pcmaRaw, suspensions, terminated, exactSched } = data;
 
-      // Ensure proper width sizing including empty months mapping
-      const totalMonths = Math.max(Math.ceil(planned.length/4), Math.ceil(actual.length/4), Math.ceil(pcma.length/4), 6);
-      const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      const ntpDateObj = dayNumToDate(ntpDay);
+      const ntpY = ntpDateObj.getUTCFullYear();
+      const ntpM = ntpDateObj.getUTCMonth();
+
+      const lookupCum = (arr, dayNum) => {
+        if (!arr || arr.length === 0) return null;
+        if (dayNum < ntpDay) return 0;
+        const idx = dayNum - ntpDay;
+        if (idx >= arr.length) return arr[arr.length - 1];
+        return arr[idx];
+      };
+
+      const plannedExpDay = plannedDailyCum.length > 0 ? (ntpDay + plannedDailyCum.length - 1) : (ntpDay + 180);
+      const origExpDay = (origDailyCum && origDailyCum.length > 0) ? (ntpDay + origDailyCum.length - 1) : plannedExpDay;
+
+      // Build SWA-aligned calendar week points (Wk1: 1-7, Wk2: 8-14, Wk3: 15-21, Wk4: 22-End)
+      const totalMonthsFromData = Math.max(
+        actualMatrix.length,
+        pcmaRaw.length,
+        Math.max(1, ((dayNumToDate(plannedExpDay).getUTCFullYear() - ntpY) * 12 + dayNumToDate(plannedExpDay).getUTCMonth() - ntpM) + 1)
+      );
+
+      let maxEndDay = Math.max(plannedExpDay, origExpDay, ntpDay + 30);
+      if (actualMatrix.length > 0 || pcmaRaw.length > 0) {
+        const lastRecMonthEnd = toDayNum(ntpY, ntpM + Math.max(actualMatrix.length, pcmaRaw.length), 0);
+        maxEndDay = Math.max(maxEndDay, lastRecMonthEnd);
+      }
+
       const timelinePoints = [];
-
-      // M0 (NTP)
-      let ntpLabel = 'NTP (M0)';
-      if (ntpDate) ntpLabel = `NTP (${monthNames[ntpDate.getMonth()]}'${String(ntpDate.getFullYear()).slice(-2)})`;
-      
       timelinePoints.push({
-        timeIndex: 0,
-        monthIndex: 0,
-        label: ntpLabel,
-        fullDate: 'NTP',
-        planned: 0,
+        dayNum: ntpDay,
+        label: `NTP (${SWA_MONTHS_SHORT[ntpM]}'${String(ntpY).slice(-2)})`,
+        fullDate: dayNumToMedStr(ntpDay),
+        planned: plannedDailyCum.length > 0 ? plannedDailyCum[0] : 0,
+        orig: origDailyCum && origDailyCum.length > 0 ? origDailyCum[0] : null,
         actual: 0,
         pcma: 0,
-        isMonthBoundary: true
+        isMonthBoundary: true,
+        isNtp: true
       });
 
-      for (let m = 1; m <= totalMonths; m++) {
-        for (let w = 1; w <= 4; w++) {
-          const globalWeekIndex = (m - 1) * 4 + (w - 1);
-          
-          let label = `M${m}W${w}`;
-          let fullDateStr = `Month ${m} Week ${w}`;
-          if (ntpDate) {
-            // FIX: Use (m - 1) so the first bucket correctly labels as the NTP month itself
-            const ptDate = new Date(ntpDate.getFullYear(), ntpDate.getMonth() + (m - 1), 1);
-            fullDateStr = `${monthNames[ptDate.getMonth()]} ${ptDate.getFullYear()} Week ${w}`;
-            if (w === 4) label = `${monthNames[ptDate.getMonth()]}'${String(ptDate.getFullYear()).slice(-2)}`;
-          } else if (w === 4) {
-            label = `M${m}`;
+      const weeklyBarData = [];
+      let latestActual = 0, lastActDay = null, latestPcma = 0;
+
+      for (let m = 0; m < totalMonthsFromData; m++) {
+        const mFirst = toDayNum(ntpY, ntpM + m, 1);
+        const mLast  = toDayNum(ntpY, ntpM + m + 1, 0);
+        const mDateObj = dayNumToDate(mFirst);
+        const mLabel = `${SWA_MONTHS_SHORT[mDateObj.getUTCMonth()]}'${String(mDateObj.getUTCFullYear()).slice(-2)}`;
+        const mLongLabel = `${SWA_MONTHS_SHORT[mDateObj.getUTCMonth()]} ${mDateObj.getUTCFullYear()}`;
+        const mActArr = actualMatrix[m] || [null, null, null, null];
+
+        for (let w = 0; w < 4; w++) {
+          const wStart = mFirst + (w * 7);
+          const wEnd   = (w === 3) ? mLast : Math.min(mLast, wStart + 6);
+          const actVal = mActArr[w] !== undefined ? mActArr[w] : null;
+          const pcmaVal = (w === 3 && pcmaRaw[m] !== undefined) ? pcmaRaw[m] : null;
+
+          // Skip calendar weeks strictly before NTP unless an actual entry exists
+          if (wEnd < ntpDay && actVal === null && pcmaVal === null) continue;
+
+          // Align the current active week to Today so Actual & Today's Sched line up on the same date
+          let pointDay = wEnd;
+          if (wStart <= todayDay && todayDay < wEnd && actVal !== null) {
+            pointDay = todayDay;
+          }
+          pointDay = Math.max(ntpDay, pointDay);
+
+          const isWithinPlan = pointDay <= plannedExpDay || actVal !== null || pcmaVal !== null;
+          const planVal = isWithinPlan ? lookupCum(plannedDailyCum, pointDay) : null;
+          const origVal = origDailyCum ? lookupCum(origDailyCum, Math.min(pointDay, origExpDay)) : null;
+
+          if (actVal !== null) {
+            latestActual = actVal;
+            lastActDay = pointDay;
+          }
+          if (pcmaVal !== null) {
+            latestPcma = pcmaVal;
           }
 
-          const planVal = planned[globalWeekIndex] !== undefined ? planned[globalWeekIndex] : null;
-          const actVal  = actual[globalWeekIndex] !== undefined ? actual[globalWeekIndex] : null;
-          const pcmaVal = pcma[globalWeekIndex] !== undefined ? pcma[globalWeekIndex] : null;
-
-          timelinePoints.push({
-            timeIndex: m - 1 + (w / 4), 
-            monthIndex: m,
-            weekIndex: w,
-            label: label,
-            fullDate: fullDateStr,
+          const ptObj = {
+            dayNum: pointDay,
+            label: w === 3 ? mLabel : `${mLabel} W${w + 1}`,
+            fullDate: `${mLongLabel} Wk${w + 1} (${dayNumToShortStr(pointDay)})`,
             planned: planVal,
+            orig: origVal,
             actual: actVal,
             pcma: pcmaVal,
-            isMonthBoundary: (w === 4)
-          });
+            isMonthBoundary: (w === 3),
+            monthLabel: mLabel,
+            monthIdx: m
+          };
+          timelinePoints.push(ptObj);
+
+          if (actVal !== null || planVal !== null) {
+            weeklyBarData.push(ptObj);
+          }
         }
       }
 
-      // Summary Stats Calculation
-      let latestActual = 0, latestPcma = 0;
-      let lastActIdx = -1;
-      
-      for (let i = actual.length - 1; i >= 0; i--) { 
-        if (actual[i] !== null) { latestActual = actual[i]; lastActIdx = i; break; } 
-      }
-      for (let i = pcma.length - 1; i >= 0; i--) { if (pcma[i] !== null) { latestPcma = pcma[i]; break; } }
-
-      // Use exact scheduled percentage mirrored directly from SWA.html
-      let latestPlan = exactSched !== undefined ? exactSched : 0;
-
-      // Compute slippage reliably (Actual - Exact Sched)
+      // Today's exact Scheduled % & Slippage (mirrors SWA.html stats grid)
+      const latestPlan = exactSched !== undefined ? exactSched : (lookupCum(plannedDailyCum, todayDay) ?? 0);
       let currentSlip = null;
-      if (lastActIdx !== -1) {
+      if (lastActDay !== null) {
         currentSlip = latestActual - latestPlan;
       }
 
-      // SVG Canvas Dimensions (padRight widened to 135 for end-labels)
+      // SVG Canvas Dimensions & Exact Calendar Day Scale
       const W = 800, H = 340, padLeft = 45, padRight = 135, padTop = 30, padBottom = 45;
       const plotW = W - padLeft - padRight;
       const plotH = H - padTop - padBottom;
-      const getX = (mIdx) => padLeft + (mIdx / totalMonths) * plotW;
+      const totalSpanDays = Math.max(1, maxEndDay - ntpDay);
+      const getX = (dayNum) => padLeft + ((Math.max(ntpDay, Math.min(maxEndDay, dayNum)) - ntpDay) / totalSpanDays) * plotW;
       const getY = (val) => padTop + plotH - (Math.min(Math.max(val, 0), 105) / 105) * plotH;
 
-      // Construct Straight Dot-to-Dot SVG Path
-      const buildStraightPath = (pts, key) => {
-        const validPts = pts.filter(p => p[key] !== null).map(p => ({ x: getX(p.timeIndex), y: getY(p[key]), val: p[key] }));
-        if (validPts.length < 2) return { path: '', area: '', validPts };
-        
-        let d = `M ${validPts[0].x} ${validPts[0].y}`;
-        for (let i = 1; i < validPts.length; i++) {
-          d += ` L ${validPts[i].x} ${validPts[i].y}`; // L connects points with a straight line
+      // Daily-resolution S-Curve path builder (exact horizontal flatlines during suspensions!)
+      const buildDailyPath = (dailyArr) => {
+        if (!dailyArr || dailyArr.length < 2) return { path: '', area: '' };
+        let d = `M ${getX(ntpDay).toFixed(2)} ${getY(dailyArr[0]).toFixed(2)}`;
+        for (let i = 1; i < dailyArr.length; i++) {
+          d += ` L ${getX(ntpDay + i).toFixed(2)} ${getY(dailyArr[i]).toFixed(2)}`;
         }
-        
+        const firstX = getX(ntpDay).toFixed(2);
+        const lastX = getX(ntpDay + dailyArr.length - 1).toFixed(2);
+        const area = `${d} L ${lastX} ${padTop + plotH} L ${firstX} ${padTop + plotH} Z`;
+        return { path: d, area };
+      };
+
+      const buildPointPath = (pts, key) => {
+        const validPts = pts.filter(p => p[key] !== null).map(p => ({ x: getX(p.dayNum), y: getY(p[key]), val: p[key], dayNum: p.dayNum }));
+        if (validPts.length < 2) return { path: '', area: '', validPts };
+        let d = `M ${validPts[0].x.toFixed(2)} ${validPts[0].y.toFixed(2)}`;
+        for (let i = 1; i < validPts.length; i++) {
+          d += ` L ${validPts[i].x.toFixed(2)} ${validPts[i].y.toFixed(2)}`;
+        }
         const first = validPts[0], last = validPts[validPts.length - 1];
-        const area = `${d} L ${last.x} ${padTop + plotH} L ${first.x} ${padTop + plotH} Z`;
+        const area = `${d} L ${last.x.toFixed(2)} ${padTop + plotH} L ${first.x.toFixed(2)} ${padTop + plotH} Z`;
         return { path: d, area, validPts };
       };
 
-      const plannedCurve = buildStraightPath(timelinePoints, 'planned');
-      const actualCurve  = buildStraightPath(timelinePoints, 'actual');
-      const pcmaCurve    = buildStraightPath(timelinePoints, 'pcma');
+      const plannedDailyPath = buildDailyPath(plannedDailyCum);
+      const origDailyPath    = origDailyCum ? buildDailyPath(origDailyCum) : { path: '', area: '' };
+      const actualCurve      = buildPointPath(timelinePoints, 'actual');
+      const pcmaCurve        = buildPointPath(timelinePoints, 'pcma');
 
       // Grid Y guidelines
-      const yTicks = [0, 25, 50, 75, 100];
       let gridLinesHtml = '';
-      yTicks.forEach(tick => {
+      [0, 25, 50, 75, 100].forEach(tick => {
         const y = getY(tick);
         gridLinesHtml += `
           <line x1="${padLeft}" y1="${y}" x2="${W - padRight}" y2="${y}" stroke="#e2e8f0" stroke-width="1.2" stroke-dasharray="${tick === 0 || tick === 100 ? '0' : '4,4'}" />
@@ -1368,87 +1942,67 @@
         `;
       });
 
-      // Grid X guidelines & labels
+      // Exact calendar month X-axis guidelines
+      const monthBoundaryPts = timelinePoints.filter(pt => pt.isMonthBoundary && !pt.isNtp);
+      const step = monthBoundaryPts.length > 12 ? 2 : 1;
       let xTicksHtml = '';
-      const step = totalMonths > 12 ? 2 : 1;
-      timelinePoints.forEach(pt => {
-        if (pt.isMonthBoundary && (pt.monthIndex % step === 0 || pt.monthIndex === totalMonths)) {
-          const x = getX(pt.timeIndex);
+      monthBoundaryPts.forEach((pt, idx) => {
+        if ((idx + 1) % step === 0 || idx === monthBoundaryPts.length - 1) {
+          const x = getX(pt.dayNum);
           xTicksHtml += `
             <line x1="${x}" y1="${padTop}" x2="${x}" y2="${padTop + plotH}" stroke="#f1f5f9" stroke-width="1.2" />
-            <text x="${x}" y="${padTop + plotH + 18}" fill="#475569" font-size="9.5" font-weight="900" text-anchor="middle">${pt.label}</text>
+            <text x="${x}" y="${padTop + plotH + 18}" fill="#475569" font-size="9.5" font-weight="900" text-anchor="middle">${pt.monthLabel}</text>
           `;
         }
       });
 
-      // Suspensions Banners and Shading Bands
+      // Exact calendar day Suspension bands & badges
       let suspElementsHtml = '', suspBadgesHtml = '';
-      if (suspensions.length > 0 && ntpDate) {
+      if (suspensions.length > 0) {
         suspensions.forEach((s, sIdx) => {
-          const dStart = new Date(s.start);
-          const dEnd   = s.end ? new Date(s.end) : new Date();
-          
-          if (!isNaN(dStart.getTime())) {
-            const mStart = (dStart.getFullYear() - ntpDate.getFullYear()) * 12 + (dStart.getMonth() - ntpDate.getMonth()) + (dStart.getDate() / 30);
-            const mEnd   = (dEnd.getFullYear() - ntpDate.getFullYear()) * 12 + (dEnd.getMonth() - ntpDate.getMonth()) + (dEnd.getDate() / 30);
-
-            const xStart = Math.max(padLeft, Math.min(W - padRight, getX(mStart)));
-            const xEnd   = Math.max(xStart + 10, Math.min(W - padRight, getX(mEnd)));
-            const rectW  = Math.max(12, xEnd - xStart);
-            const daysDiff = Math.max(1, Math.round((dEnd - dStart) / (1000 * 60 * 60 * 24)));
+          const dStart = parseAnyDateToDayNum(s.start);
+          const dEnd   = s.end ? parseAnyDateToDayNum(s.end) : todayDay;
+          if (dStart !== null && dEnd !== null) {
+            const xStart = Math.max(padLeft, Math.min(W - padRight, getX(dStart)));
+            const xEnd   = Math.max(xStart + 4, Math.min(W - padRight, getX(dEnd)));
+            const rectW  = Math.max(4, xEnd - xStart);
+            const daysDiff = Math.max(1, dEnd - dStart);
             const ongoingText = !s.end ? '(Ongoing)' : '';
-
-            // Date Formatter for the Badges
-            const formatBadgeDate = (dateStr) => {
-              if (!dateStr) return '';
-              const d = new Date(dateStr);
-              if (isNaN(d.getTime())) return dateStr;
-              const m = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-              return `${m[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
-            };
-            const startStr = formatBadgeDate(s.start);
-            const endStr = s.end ? formatBadgeDate(s.end) : 'Ongoing';
+            const badgeYOffset = padTop + 10 + (sIdx % 2) * 32;
 
             suspElementsHtml += `
               <rect x="${xStart}" y="${padTop}" width="${rectW}" height="${plotH}" fill="url(#suspension-pattern)" opacity="0.35" />
               <line x1="${xStart}" y1="${padTop}" x2="${xStart}" y2="${padTop + plotH}" stroke="#f43f5e" stroke-width="2" stroke-dasharray="3,3" />
               <line x1="${xEnd}" y1="${padTop}" x2="${xEnd}" y2="${padTop + plotH}" stroke="#10b981" stroke-width="2" stroke-dasharray="3,3" />
-              
-              <!-- Suspension Start Badge -->
-              <g transform="translate(${xStart + 4}, ${padTop + 10})">
+              <g transform="translate(${Math.min(W - padRight - 88, xStart + 4)}, ${badgeYOffset})">
                 <rect x="0" y="0" width="85" height="28" rx="5" fill="#e11d48" filter="drop-shadow(0 2px 4px rgba(0,0,0,0.25))" />
                 <text x="42.5" y="12" fill="#ffffff" font-size="8.5" font-weight="900" text-anchor="middle">⏸️ SUSP (${daysDiff}d)</text>
-                <text x="42.5" y="23" fill="#ffffff" font-size="7" font-weight="800" text-anchor="middle">${startStr}</text>
+                <text x="42.5" y="23" fill="#ffffff" font-size="7" font-weight="800" text-anchor="middle">${dayNumToMedStr(dStart)}</text>
               </g>
             `;
-            
-            // Resume End Badge (Only draw if it has ended)
             if (s.end) {
-                suspElementsHtml += `
-                <g transform="translate(${xEnd + 4}, ${padTop + 10})">
+              suspElementsHtml += `
+                <g transform="translate(${Math.min(W - padRight - 88, xEnd + 4)}, ${badgeYOffset})">
                   <rect x="0" y="0" width="85" height="28" rx="5" fill="#10b981" filter="drop-shadow(0 2px 4px rgba(0,0,0,0.25))" />
                   <text x="42.5" y="12" fill="#ffffff" font-size="8.5" font-weight="900" text-anchor="middle">▶️ RESU (${daysDiff}d)</text>
-                  <text x="42.5" y="23" fill="#ffffff" font-size="7" font-weight="800" text-anchor="middle">${endStr}</text>
+                  <text x="42.5" y="23" fill="#ffffff" font-size="7" font-weight="800" text-anchor="middle">${dayNumToMedStr(dEnd)}</text>
                 </g>
-                `;
+              `;
             }
-
             suspBadgesHtml += `<div class="scurve-event-banner banner-suspension"><span>⏸️ <b>Suspension #${sIdx + 1}:</b> ${s.start} to ${s.end || 'Present'} (${daysDiff} days ${ongoingText})</span></div>`;
           }
         });
       }
 
-      // Terminated Marker
+      // Exact calendar day Terminated Marker
       let termElementHtml = '', termBadgeHtml = '';
-      if (terminated && ntpDate) {
-        const dTerm = new Date(terminated);
-        if (!isNaN(dTerm.getTime())) {
-          const mTerm = (dTerm.getFullYear() - ntpDate.getFullYear()) * 12 + (dTerm.getMonth() - ntpDate.getMonth()) + (dTerm.getDate() / 30);
-          const xTerm = Math.max(padLeft, Math.min(W - padRight, getX(mTerm)));
-
+      if (terminated) {
+        const dTerm = parseAnyDateToDayNum(terminated);
+        if (dTerm !== null) {
+          const xTerm = Math.max(padLeft, Math.min(W - padRight, getX(dTerm)));
           termElementHtml = `
             <line x1="${xTerm}" y1="${padTop - 8}" x2="${xTerm}" y2="${padTop + plotH}" stroke="#dc2626" stroke-width="3" stroke-dasharray="5,3" filter="drop-shadow(0 0 4px #dc2626)" />
-            <g transform="translate(${xTerm - 45}, ${padTop + 35})">
+            <g transform="translate(${Math.max(padLeft, Math.min(W - padRight - 92, xTerm - 45))}, ${padTop + 35})">
               <rect x="0" y="0" width="90" height="20" rx="6" fill="#991b1b" stroke="#ffffff" stroke-width="1.5" filter="drop-shadow(0 3px 5px rgba(0,0,0,0.3))" />
               <text x="45" y="13.5" fill="#ffffff" font-size="9" font-weight="900" text-anchor="middle">🛑 TERMINATED</text>
             </g>
@@ -1457,15 +2011,16 @@
         }
       }
 
-      // Assemble Interactive SVG
       let svgHtml = `
         <svg class="scurve-svg" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
           <defs>
             <filter id="glow-sched" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0284c7" flood-opacity="0.45"/></filter>
+            <filter id="glow-orig" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#f97316" flood-opacity="0.4"/></filter>
             <filter id="glow-act" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="3" stdDeviation="3.5" flood-color="#10b981" flood-opacity="0.5"/></filter>
             <filter id="glow-pcma" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#a855f7" flood-opacity="0.5"/></filter>
 
             <linearGradient id="sched-grad" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#38bdf8" /><stop offset="100%" stop-color="#0284c7" /></linearGradient>
+            <linearGradient id="orig-grad" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#fb923c" /><stop offset="100%" stop-color="#ea580c" /></linearGradient>
             <linearGradient id="act-grad" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#34d399" /><stop offset="100%" stop-color="#059669" /></linearGradient>
             <linearGradient id="pcma-grad" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#c084fc" /><stop offset="100%" stop-color="#7e22ce" /></linearGradient>
 
@@ -1481,8 +2036,10 @@
           ${gridLinesHtml}
           ${xTicksHtml}
 
-          ${plannedCurve.area ? `<path id="curveAreaPlanned" d="${plannedCurve.area}" fill="url(#sched-area)" />` : ''}
-          ${plannedCurve.path ? `<path id="curveLinePlanned" d="${plannedCurve.path}" fill="none" stroke="url(#sched-grad)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow-sched)" />` : ''}
+          ${origDailyPath.path ? `<path id="curveLineOrig" d="${origDailyPath.path}" fill="none" stroke="url(#orig-grad)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7,4" filter="url(#glow-orig)" />` : ''}
+
+          ${plannedDailyPath.area ? `<path id="curveAreaPlanned" d="${plannedDailyPath.area}" fill="url(#sched-area)" />` : ''}
+          ${plannedDailyPath.path ? `<path id="curveLinePlanned" d="${plannedDailyPath.path}" fill="none" stroke="url(#sched-grad)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow-sched)" />` : ''}
 
           ${pcmaCurve.area ? `<path id="curveAreaPcma" d="${pcmaCurve.area}" fill="url(#pcma-area)" />` : ''}
           ${pcmaCurve.path ? `<path id="curveLinePcma" d="${pcmaCurve.path}" fill="none" stroke="url(#pcma-grad)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4" filter="url(#glow-pcma)" />` : ''}
@@ -1492,134 +2049,80 @@
           <g id="curvePointsGroup">
       `;
 
-      // Plot Interactive Circles
       timelinePoints.forEach(pt => {
-        const x = getX(pt.timeIndex);
-        const ptRadius = pt.isMonthBoundary ? 4.5 : 2.5;
-        const actRadius = pt.isMonthBoundary ? 5.5 : 3.5;
+        const x = getX(pt.dayNum);
+        const ptRadius = pt.isMonthBoundary ? 4.2 : 2.3;
+        const actRadius = pt.isMonthBoundary ? 5.2 : 3.5;
+        if (pt.orig !== null)    svgHtml += `<circle cx="${x}" cy="${getY(pt.orig)}" r="2.6" fill="#f97316" stroke="#ffffff" stroke-width="1.2" class="scurve-pt orig-pt" />`;
         if (pt.planned !== null) svgHtml += `<circle cx="${x}" cy="${getY(pt.planned)}" r="${ptRadius}" fill="#0284c7" stroke="#ffffff" stroke-width="1.5" class="scurve-pt planned-pt" />`;
         if (pt.pcma !== null)    svgHtml += `<circle cx="${x}" cy="${getY(pt.pcma)}" r="4.5" fill="#7e22ce" stroke="#ffffff" stroke-width="2" class="scurve-pt pcma-pt" />`;
         if (pt.actual !== null)  svgHtml += `<circle cx="${x}" cy="${getY(pt.actual)}" r="${actRadius}" fill="#10b981" stroke="#ffffff" stroke-width="2" class="scurve-pt actual-pt" />`;
       });
 
-     // =========================================================
-      // VERTICALLY ALIGNED UNIFIED END LABELS WITH BEZIER ARROWS
-      // =========================================================
+      // Unified Stacked End Labels pinned to Today's exact Sched % + latest Actual + latest PCMA
       const drawUnifiedStackedLabels = () => {
-          const getLatestPt = (curve) => {
-              if (!curve || !curve.validPts || curve.validPts.length === 0) return null;
-              const valid = curve.validPts.filter(p => !isNaN(p.x) && !isNaN(p.y));
-              if (valid.length === 0) return null;
-              return valid[valid.length - 1]; // Returns {x, y, val}
-          };
+        const getLatestPt = (curve) => {
+          if (!curve || !curve.validPts || curve.validPts.length === 0) return null;
+          const valid = curve.validPts.filter(p => !isNaN(p.x) && !isNaN(p.y));
+          return valid.length > 0 ? valid[valid.length - 1] : null;
+        };
 
-          const actPt = getLatestPt(actualCurve);
-          const pcmaPt = getLatestPt(pcmaCurve);
-          
-          // 1. Find the current X position (representing "Now" on the graph based on the latest update)
-          let currentX = null;
-          if (actPt) currentX = actPt.x;
-          else if (pcmaPt) currentX = pcmaPt.x;
+        const actPt  = getLatestPt(actualCurve);
+        const pcmaPt = getLatestPt(pcmaCurve);
+        const schedDay = Math.max(ntpDay, Math.min(maxEndDay, todayDay));
+        const schedPt = plannedDailyCum.length > 0
+          ? { x: getX(schedDay), y: getY(latestPlan), val: latestPlan }
+          : null;
 
-          // 2. Pin the Sched arrow to this current date, instead of the end of the project!
-          let schedPt = null;
-          if (currentX !== null && plannedCurve && plannedCurve.validPts) {
-              const matched = plannedCurve.validPts.find(p => p.x === currentX);
-              if (matched) {
-                  // Lock onto the curve's Y at this date, but use the highly accurate exactSched for the label text
-                  schedPt = { x: matched.x, y: matched.y, val: exactSched !== undefined ? exactSched : matched.val };
-              }
-          }
-          
-          // Fallback if no actual/pcma data exists yet
-          if (!schedPt) {
-              schedPt = getLatestPt(plannedCurve);
-              if (schedPt && exactSched !== undefined) schedPt.val = exactSched;
-          }
+        const items = [];
+        if (schedPt) items.push({ color: '#0284c7', label: 'SCHED', val: schedPt.val, ptY: schedPt.y, ptX: schedPt.x });
+        if (actPt)   items.push({ color: '#10b981', label: 'ACTUAL', val: actPt.val, ptY: actPt.y, ptX: actPt.x });
+        if (pcmaPt)  items.push({ color: '#7e22ce', label: 'PCMA', val: pcmaPt.val, ptY: pcmaPt.y, ptX: pcmaPt.x });
+        if (items.length === 0) return '';
 
-          const items = [];
-          if (schedPt) items.push({ color: '#0284c7', label: 'SCHED', val: schedPt.val, ptY: schedPt.y, ptX: schedPt.x });
-          if (actPt) items.push({ color: '#10b981', label: 'ACTUAL', val: actPt.val, ptY: actPt.y, ptX: actPt.x });
-          if (pcmaPt) items.push({ color: '#7e22ce', label: 'PCMA', val: pcmaPt.val, ptY: pcmaPt.y, ptX: pcmaPt.x });
+        items.sort((a, b) => a.ptY - b.ptY);
 
-          if (items.length === 0) return '';
+        let html = '';
+        const maxTargetX = Math.max(...items.map(i => i.ptX));
+        const boxX = Math.min(W - 92, maxTargetX + 35);
+        let stackCenterY = items.reduce((sum, i) => sum + i.ptY, 0) / items.length;
+        if (isNaN(stackCenterY)) stackCenterY = padTop + plotH / 2;
+        const startY = Math.max(padTop, Math.min(padTop + plotH - items.length * 28, stackCenterY - (items.length * 28) / 2 + 14));
 
-          // 3. Sort dynamically based on visual height (Smaller Y = higher on screen)
-          items.sort((a, b) => a.ptY - b.ptY);
+        items.forEach((item, index) => {
+          const pillY = startY + (index * 28);
+          const midY = pillY + 11;
+          html += `<path d="M ${item.ptX} ${item.ptY} C ${item.ptX + 15} ${item.ptY}, ${boxX - 15} ${midY}, ${boxX - 5} ${midY}" fill="none" stroke="${item.color}" stroke-width="2.5" opacity="0.6" />`;
+          html += `<polygon points="${boxX - 2},${midY} ${boxX - 7},${midY - 3} ${boxX - 7},${midY + 3}" fill="${item.color}" opacity="0.9"/>`;
+        });
 
-          let html = '';
-          
-          // Base the box X-coordinate securely on the furthest right point being labeled
-          const maxTargetX = Math.max(...items.map(i => i.ptX));
-          const boxX = maxTargetX + 35; 
-          
-          // Center the stack vertically based on the average Y of the valid points
-          let stackCenterY = items.reduce((sum, i) => sum + i.ptY, 0) / items.length;
-          if (isNaN(stackCenterY)) stackCenterY = padTop + plotH / 2;
-          
-          const boxHeight = items.length * 28; 
-          const startY = stackCenterY - (boxHeight / 2) + 14;
-
-          // Draw the smooth bezier connecting arrows
-          items.forEach((item, index) => {
-              const pillY = startY + (index * 28);
-              const midY = pillY + 11; 
-              
-              html += `<path d="M ${item.ptX} ${item.ptY} C ${item.ptX + 15} ${item.ptY}, ${boxX - 15} ${midY}, ${boxX - 5} ${midY}" fill="none" stroke="${item.color}" stroke-width="2.5" opacity="0.6" />`;
-              html += `<polygon points="${boxX - 2},${midY} ${boxX - 7},${midY - 3} ${boxX - 7},${midY + 3}" fill="${item.color}" opacity="0.9"/>`;
-          });
-
-          // Draw the vertically stacked badges
-          items.forEach((item, index) => {
-              const pillY = startY + (index * 28);
-              html += `
-                <g transform="translate(${boxX}, ${pillY})">
-                  <rect x="0" y="0" width="85" height="22" rx="6" fill="${item.color}" opacity="0.95" filter="drop-shadow(0 4px 6px rgba(0,0,0,0.3))"/>
-                  <text x="42.5" y="15" fill="#fff" font-size="9" font-weight="900" text-anchor="middle">${item.label}: ${item.val.toFixed(2)}%</text>
-                </g>
-              `;
-          });
-
-          return html;
+        items.forEach((item, index) => {
+          const pillY = startY + (index * 28);
+          html += `
+            <g transform="translate(${boxX}, ${pillY})">
+              <rect x="0" y="0" width="85" height="22" rx="6" fill="${item.color}" opacity="0.95" filter="drop-shadow(0 4px 6px rgba(0,0,0,0.3))"/>
+              <text x="42.5" y="15" fill="#fff" font-size="9" font-weight="900" text-anchor="middle">${item.label}: ${item.val.toFixed(2)}%</text>
+            </g>
+          `;
+        });
+        return html;
       };
 
-      // Inject the unified labels into the SVG
       svgHtml += drawUnifiedStackedLabels();
-
       svgHtml += `<line id="scurveCrosshair" x1="0" y1="${padTop}" x2="0" y2="${padTop + plotH}" stroke="#0f172a" stroke-width="1.5" stroke-dasharray="3,3" opacity="0" /></g></svg>`;
-	  
-      // Slippage Pill Styling
+
       let slipBadgeClass = 'scurve-chip-slip-pos', slipSign = '+', slipEmoji = '😎';
       if (currentSlip !== null && currentSlip < 0) {
         slipBadgeClass = 'scurve-chip-slip-neg'; slipSign = ''; slipEmoji = currentSlip <= -10 ? '☹️' : '⚠️';
       }
 
       // =========================================================
-      // GENERATE CUMULATIVE WEEKLY BARS (ACTUAL) & LINE (SCHED)
+      // WEEKLY ACTUAL VS SCHED PROGRESS BAR CHART
       // =========================================================
-      const barH = 200; 
-      const barPadTop = 20, barPadBottom = 35;
+      const barH = 200, barPadTop = 20, barPadBottom = 35;
       const barPlotH = barH - barPadTop - barPadBottom;
-      const weekWidth = plotW / (totalMonths * 4);
-      const barWidth = Math.max(4, weekWidth * 0.85);
-      
-      const barColor = '#22c55e';
-      let weeklyData = [];
-      let maxVal = 105; // Ceiling to nicely fit up to 100%
-
-      timelinePoints.forEach(pt => {
-          if (pt.actual !== null || pt.planned !== null) {
-              weeklyData.push({ 
-                  x: getX(pt.timeIndex), 
-                  actual: pt.actual,
-                  planned: pt.planned,
-                  label: pt.label, 
-                  date: pt.fullDate 
-              });
-          }
-      });
-      
-      const getBarY = (val) => barPadTop + barPlotH - (Math.min(Math.max(val, 0), maxVal) / maxVal) * barPlotH;
+      const barWidth = Math.max(4, (plotW / Math.max(4, weeklyBarData.length)) * 0.78);
+      const getBarY = (val) => barPadTop + barPlotH - (Math.min(Math.max(val, 0), 105) / 105) * barPlotH;
 
       let barSvgHtml = `
         <svg class="scurve-svg" viewBox="0 0 ${W} ${barH}" xmlns="http://www.w3.org/2000/svg" style="min-height: 180px; max-height: 250px;">
@@ -1627,81 +2130,72 @@
       `;
 
       [0, 25, 50, 75, 100].forEach(tick => {
-          const y = getBarY(tick);
-          barSvgHtml += `
-            <line x1="${padLeft}" y1="${y}" x2="${W - padRight}" y2="${y}" stroke="#e2e8f0" stroke-width="1.2" stroke-dasharray="4,4" />
-            <text x="${padLeft - 8}" y="${y + 4}" fill="#64748b" font-size="9" font-weight="800" text-anchor="end">${tick}%</text>
-          `;
+        const y = getBarY(tick);
+        barSvgHtml += `
+          <line x1="${padLeft}" y1="${y}" x2="${W - padRight}" y2="${y}" stroke="#e2e8f0" stroke-width="1.2" stroke-dasharray="4,4" />
+          <text x="${padLeft - 8}" y="${y + 4}" fill="#64748b" font-size="9" font-weight="800" text-anchor="end">${tick}%</text>
+        `;
       });
 
-      timelinePoints.forEach(pt => {
-          if (pt.isMonthBoundary && (pt.monthIndex % step === 0 || pt.monthIndex === totalMonths)) {
-              const x = getX(pt.timeIndex);
-              barSvgHtml += `
-                <line x1="${x}" y1="${barPadTop}" x2="${x}" y2="${barPadTop + barPlotH}" stroke="#f1f5f9" stroke-width="1.2" />
-                <text x="${x}" y="${barPadTop + barPlotH + 18}" fill="#475569" font-size="9.5" font-weight="900" text-anchor="middle">${pt.label}</text>
-              `;
-          }
+      monthBoundaryPts.forEach((pt, idx) => {
+        if ((idx + 1) % step === 0 || idx === monthBoundaryPts.length - 1) {
+          const x = getX(pt.dayNum);
+          barSvgHtml += `
+            <line x1="${x}" y1="${barPadTop}" x2="${x}" y2="${barPadTop + barPlotH}" stroke="#f1f5f9" stroke-width="1.2" />
+            <text x="${x}" y="${barPadTop + barPlotH + 18}" fill="#475569" font-size="9.5" font-weight="900" text-anchor="middle">${pt.monthLabel}</text>
+          `;
+        }
       });
 
       let barPointsGroup = '<g id="barActualGroup">';
-      weeklyData.forEach((d, i) => {
-          if (d.actual !== null) {
-              const color = barColor;
-              const y = getBarY(d.actual);
-              const height = barPadTop + barPlotH - y;
-              const x = d.x - barWidth / 2;
-              
-              if (height > 0) {
-                  barPointsGroup += `
-                    <rect x="${x}" y="${y}" width="${barWidth}" height="${height}" fill="${color}" rx="2" filter="drop-shadow(0 3px 3px rgba(0,0,0,0.15))" />
-                  `;
-              }
+      weeklyBarData.forEach(d => {
+        if (d.actual !== null) {
+          const bx = getX(d.dayNum) - barWidth / 2;
+          const by = getBarY(d.actual);
+          const bh = barPadTop + barPlotH - by;
+          if (bh > 0) {
+            barPointsGroup += `<rect x="${bx}" y="${by}" width="${barWidth}" height="${bh}" fill="#22c55e" rx="2" filter="drop-shadow(0 3px 3px rgba(0,0,0,0.15))" />`;
           }
+        }
       });
-      barPointsGroup += `</g>`;
+      barPointsGroup += '</g>';
       barSvgHtml += barPointsGroup;
 
-      // Overlay the Scheduled Line
-      let linePath = "";
-      const plannedPts = weeklyData.filter(d => d.planned !== null);
-      if (plannedPts.length > 0) {
-          linePath += `M ${plannedPts[0].x} ${getBarY(plannedPts[0].planned)}`;
-          for (let i = 1; i < plannedPts.length; i++) {
-              linePath += ` L ${plannedPts[i].x} ${getBarY(plannedPts[i].planned)}`;
-          }
-      }
-      
-      if (linePath) {
-          barSvgHtml += `<path d="${linePath}" fill="none" stroke="#0284c7" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" filter="drop-shadow(0 2px 3px rgba(2,132,199,0.4))" />`;
-          plannedPts.forEach(d => {
-              barSvgHtml += `<circle cx="${d.x}" cy="${getBarY(d.planned)}" r="3" fill="#0284c7" stroke="#ffffff" stroke-width="1.5" />`;
-          });
+      if (plannedDailyCum.length > 1) {
+        let bLine = `M ${getX(ntpDay).toFixed(2)} ${getBarY(plannedDailyCum[0]).toFixed(2)}`;
+        for (let i = 1; i < plannedDailyCum.length; i++) {
+          bLine += ` L ${getX(ntpDay + i).toFixed(2)} ${getBarY(plannedDailyCum[i]).toFixed(2)}`;
+        }
+        barSvgHtml += `<path d="${bLine}" fill="none" stroke="#0284c7" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" filter="drop-shadow(0 2px 3px rgba(2,132,199,0.4))" />`;
+        weeklyBarData.filter(d => d.planned !== null).forEach(d => {
+          barSvgHtml += `<circle cx="${getX(d.dayNum)}" cy="${getBarY(d.planned)}" r="3" fill="#0284c7" stroke="#ffffff" stroke-width="1.5" />`;
+        });
       }
 
       barSvgHtml += `<line id="barCrosshair" x1="0" y1="${barPadTop}" x2="0" y2="${barPadTop + barPlotH}" stroke="#0f172a" stroke-width="1.5" stroke-dasharray="3,3" opacity="0" /></svg>`;
 
+      const hasOrigCurve = Boolean(origDailyCum && origDailyCum.length > 1);
       container.innerHTML = `
         <div class="scurve-header">
           <div class="scurve-title"><span class="icon-3d-wrapper" style="width:24px; height:24px; font-size:12px;">📈</span><span>Project S-Curve</span></div>
           <div class="scurve-summary-chips">
-            <div class="scurve-chip scurve-chip-sched" title="Latest Planned Accomplishment"><span>🗓️ Sched:</span> <b>${latestPlan > 0 ? latestPlan.toFixed(2) + '%' : '0.00%'}</b></div>
+            <div class="scurve-chip scurve-chip-sched" title="Today's Exact Scheduled Accomplishment"><span>🗓️ Sched:</span> <b>${latestPlan > 0 ? latestPlan.toFixed(2) + '%' : '0.00%'}</b></div>
             <div class="scurve-chip scurve-chip-actual" title="Latest Actual Accomplishment"><span>⚡ Actual:</span> <b>${latestActual > 0 ? latestActual.toFixed(2) + '%' : '0.00%'}</b></div>
             ${latestPcma > 0 ? `<div class="scurve-chip scurve-chip-pcma" title="Latest PCMA Reported Accomplishment"><span>🟣 PCMA:</span> <b>${latestPcma.toFixed(2)}%</b></div>` : ''}
-            ${currentSlip !== null ? `<div class="scurve-chip ${slipBadgeClass}" title="Current Slippage"><span>${slipEmoji} Slip:</span> <b>${slipSign}${currentSlip.toFixed(2)}%</b></div>` : ''}
+            ${currentSlip !== null ? `<div class="scurve-chip ${slipBadgeClass}" title="Current Slippage (Actual - Today's Sched)"><span>${slipEmoji} Slip:</span> <b>${slipSign}${currentSlip.toFixed(2)}%</b></div>` : ''}
           </div>
         </div>
         ${suspBadgesHtml || termBadgeHtml ? `<div style="display:flex; flex-direction:column; gap:4px;">${suspBadgesHtml}${termBadgeHtml}</div>` : ''}
         <div class="scurve-legend">
-          <div class="legend-item" id="legendTogglePlanned" onclick="toggleCurve('Planned')"><div class="legend-line" style="background:#0284c7;"></div><span>Planned Sched</span></div>
+          <div class="legend-item" id="legendTogglePlanned" onclick="toggleCurve('Planned')"><div class="legend-line" style="background:#0284c7;"></div><span>${hasOrigCurve ? 'Rev. S-Curve' : 'Planned Sched'}</span></div>
+          ${hasOrigCurve ? `<div class="legend-item" id="legendToggleOrig" onclick="toggleCurve('Orig')"><div class="legend-line" style="background:#f97316; border-bottom:1px dashed #ffffff;"></div><span>Orig. S-Curve</span></div>` : ''}
           <div class="legend-item" id="legendToggleActual" onclick="toggleCurve('Actual')"><div class="legend-line" style="background:#10b981;"></div><span>Actual Accomp</span></div>
-          ${pcma.some(v => v !== null) ? `<div class="legend-item" id="legendTogglePcma" onclick="toggleCurve('Pcma')"><div class="legend-line" style="background:#7e22ce; border-bottom:1px dashed #ffffff;"></div><span>PCMA Progress</span></div>` : ''}
+          ${pcmaRaw.some(v => v !== null) ? `<div class="legend-item" id="legendTogglePcma" onclick="toggleCurve('Pcma')"><div class="legend-line" style="background:#7e22ce; border-bottom:1px dashed #ffffff;"></div><span>PCMA Progress</span></div>` : ''}
           ${suspensions.length > 0 ? `<div class="legend-item" style="cursor:default;"><div class="legend-line" style="background:#e11d48; width:8px; border-radius:50%;"></div><span>Suspension</span></div>` : ''}
           ${terminated ? `<div class="legend-item" style="cursor:default;"><div class="legend-line" style="background:#dc2626; width:8px; border-radius:50%;"></div><span>Terminated</span></div>` : ''}
         </div>
         <div class="scurve-graph-container" id="scurveGraphContainer">${svgHtml}<div class="scurve-tooltip" id="scurveTooltip"></div></div>
-        
-        <!-- NEW WEEKLY CUMULATIVE BAR CHART -->
+
         <div class="scurve-header" style="margin-top:12px; border-top: 2px dashed rgba(255, 255, 255, 0.8); padding-top: 8px;">
           <div class="scurve-title"><span class="icon-3d-wrapper" style="width:24px; height:24px; font-size:12px;">📊</span><span>Weekly Actual vs Sched Progress</span></div>
         </div>
@@ -1711,11 +2205,12 @@
         </div>
       `;
 
+      const barDataWithX = weeklyBarData.map(d => ({ ...d, x: getX(d.dayNum), date: d.fullDate }));
       setupSCurveInteractions(container, timelinePoints, getX, padLeft, plotW, W);
-      setupBarInteractions(container, weeklyData, getX, W);
+      setupBarInteractions(container, barDataWithX, getX, W);
     }
 
-function setupBarInteractions(container, data, getX, totalW) {
+    function setupBarInteractions(container, data, getX, totalW) {
       const graphBox = container.querySelector('#weeklyBarsContainer');
       const svg = container.querySelector('#weeklyBarsContainer .scurve-svg');
       const tooltip = container.querySelector('#barTooltip');
@@ -1729,35 +2224,29 @@ function setupBarInteractions(container, data, getX, totalW) {
         const rect = svg.getBoundingClientRect();
         const svgScale = totalW / rect.width;
         const mouseX = (clientX - rect.left) * svgScale;
-        const mouseY = clientY - rect.top; 
+        const mouseY = clientY - rect.top;
 
-        let nearest = null;
-        let minDist = Infinity;
-
+        let nearest = null, minDist = Infinity;
         data.forEach(d => {
           const dist = Math.abs(d.x - mouseX);
-          if (dist < minDist) {
-            minDist = dist;
-            nearest = d;
-          }
+          if (dist < minDist) { minDist = dist; nearest = d; }
         });
 
-        if (!nearest || minDist > 25) { 
+        if (!nearest || minDist > 25) {
           tooltip.style.display = 'none';
           if (crosshair) crosshair.setAttribute('opacity', '0');
           return;
         }
 
         const domX = (nearest.x / totalW) * rect.width;
-
         if (crosshair) {
           crosshair.setAttribute('x1', nearest.x);
           crosshair.setAttribute('x2', nearest.x);
           crosshair.setAttribute('opacity', '1');
         }
 
-        let actStr = nearest.actual !== null ? `<b style="color:#fff;">${nearest.actual.toFixed(2)}%</b>` : '<i style="color:#94a3b8;">N/A</i>';
-        let planStr = nearest.planned !== null ? `<b style="color:#fff;">${nearest.planned.toFixed(2)}%</b>` : '<i style="color:#94a3b8;">N/A</i>';
+        const actStr = nearest.actual !== null ? `<b style="color:#fff;">${nearest.actual.toFixed(2)}%</b>` : '<i style="color:#94a3b8;">N/A</i>';
+        const planStr = nearest.planned !== null ? `<b style="color:#fff;">${nearest.planned.toFixed(2)}%</b>` : '<i style="color:#94a3b8;">N/A</i>';
 
         tooltip.innerHTML = `
           <div style="font-weight:900; font-size:0.8rem; color:#4ade80; border-bottom:1px solid rgba(255,255,255,0.2); padding-bottom:5px; margin-bottom:6px; text-transform:uppercase; text-align:center; display:flex; flex-direction:column; gap:2px;">
@@ -1765,23 +2254,18 @@ function setupBarInteractions(container, data, getX, totalW) {
               <span style="font-size:0.65rem; color:#cbd5e1; font-weight:800;">${nearest.date}</span>
           </div>
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-              <span style="color:#4ade80;">Actual:</span> 
+              <span style="color:#4ade80;">Actual:</span>
               <span>${actStr}</span>
           </div>
           <div style="display:flex; justify-content:space-between; align-items:center;">
-              <span style="color:#38bdf8;">Sched:</span> 
+              <span style="color:#38bdf8;">Sched:</span>
               <span>${planStr}</span>
           </div>
         `;
 
         tooltip.style.display = 'block';
         tooltip.style.left = `${Math.max(100, Math.min(rect.width - 100, domX))}px`;
-        
-        if (mouseY < rect.height / 2) {
-            tooltip.style.transform = 'translate(-50%, 20px)';
-        } else {
-            tooltip.style.transform = 'translate(-50%, -115%)';
-        }
+        tooltip.style.transform = mouseY < rect.height / 2 ? 'translate(-50%, 20px)' : 'translate(-50%, -115%)';
         tooltip.style.top = `${mouseY}px`;
       };
 
@@ -1790,11 +2274,7 @@ function setupBarInteractions(container, data, getX, totalW) {
         tooltip.style.display = 'none';
         if (crosshair) crosshair.setAttribute('opacity', '0');
       });
-
-      svg.addEventListener('touchmove', (e) => {
-        if (e.touches.length > 0) handleMove(e);
-      }, { passive: true });
-
+      svg.addEventListener('touchmove', (e) => { if (e.touches.length > 0) handleMove(e); }, { passive: true });
       svg.addEventListener('touchend', () => {
         setTimeout(() => {
           tooltip.style.display = 'none';
@@ -1803,7 +2283,6 @@ function setupBarInteractions(container, data, getX, totalW) {
       });
     }
 
-    // Toggle curve visibility on clicking legend
     window.toggleCurve = function(curveKey) {
       const line = document.getElementById(`curveLine${curveKey}`);
       const area = document.getElementById(`curveArea${curveKey}`);
@@ -1832,130 +2311,110 @@ function setupBarInteractions(container, data, getX, totalW) {
         const rect = svg.getBoundingClientRect();
         const svgScale = totalW / rect.width;
         const mouseX = (clientX - rect.left) * svgScale;
-        const mouseY = clientY - rect.top; // Track local Y for safe tooltip placement
+        const mouseY = clientY - rect.top;
 
-        // 1. Find nearest time point safely
-        let nearest = null;
-        let minDist = Infinity;
-        let nearestIdx = -1;
-
+        let nearest = null, minDist = Infinity, nearestIdx = -1;
         points.forEach((pt, idx) => {
-          const ptX = getX(pt.timeIndex);
+          const ptX = getX(pt.dayNum);
           const d = Math.abs(ptX - mouseX);
-          if (d < minDist) {
-            minDist = d;
-            nearest = pt;
-            nearestIdx = idx;
-          }
+          if (d < minDist) { minDist = d; nearest = pt; nearestIdx = idx; }
         });
 
-        // 2. Widened Hover Tolerance
-        if (!nearest || minDist > Math.max(30, (plotW / points.length) * 3.5)) {
+        if (!nearest || minDist > Math.max(30, (plotW / Math.max(1, points.length)) * 3.5)) {
           tooltip.style.display = 'none';
           if (crosshair) crosshair.setAttribute('opacity', '0');
           return;
         }
 
-        const ptX = getX(nearest.timeIndex);
+        const ptX = getX(nearest.dayNum);
         const domX = (ptX / totalW) * rect.width;
-
         if (crosshair) {
           crosshair.setAttribute('x1', ptX);
           crosshair.setAttribute('x2', ptX);
           crosshair.setAttribute('opacity', '1');
         }
 
-        // 3. Safe Number Extractor
         const getVal = (v) => (typeof v === 'number' && !isNaN(v)) ? v : null;
         const pVal = getVal(nearest.planned);
+        const oVal = getVal(nearest.orig);
         const aVal = getVal(nearest.actual);
         const cVal = getVal(nearest.pcma);
 
-        let planStr = '', actStr = '', pcmaStr = '', slipStr = '';
+        let planStr = '', origStr = '', actStr = '', pcmaStr = '', slipStr = '';
 
-        // 4. Render Schedule (with Weekly Increment)
         if (pVal !== null) {
-            let inc = 0;
-            if (nearestIdx > 0) {
-                const prevP = getVal(points[nearestIdx - 1].planned) || 0;
-                inc = pVal - prevP;
-            }
-            const incStr = inc > 0 ? ` <span style="color:#7dd3fc; font-size:10px; margin-left:6px;" title="Accomplished this week">(+${inc.toFixed(2)}%)</span>` : '';
-            planStr = `<div style="display:flex; justify-content:space-between; align-items:center; margin:5px 0;">
-                <span style="display:flex; align-items:center;"><span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#38bdf8; margin-right:5px;"></span>Sched:</span> 
-                <span style="display:flex; align-items:center;"><b>${pVal.toFixed(2)}%</b>${incStr}</span>
-            </div>`;
+          let inc = 0;
+          if (nearestIdx > 0) {
+            const prevP = getVal(points[nearestIdx - 1].planned) || 0;
+            inc = pVal - prevP;
+          }
+          const incStr = inc > 0 ? ` <span style="color:#7dd3fc; font-size:10px; margin-left:6px;" title="Scheduled this week">(+${inc.toFixed(2)}%)</span>` : '';
+          planStr = `<div style="display:flex; justify-content:space-between; align-items:center; margin:5px 0;">
+              <span style="display:flex; align-items:center;"><span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#38bdf8; margin-right:5px;"></span>${oVal !== null ? 'Rev. Sched' : 'Sched'}:</span>
+              <span style="display:flex; align-items:center;"><b>${pVal.toFixed(2)}%</b>${incStr}</span>
+          </div>`;
         }
 
-        // 5. Render Actual (with Weekly Increment)
+        if (oVal !== null) {
+          origStr = `<div style="display:flex; justify-content:space-between; align-items:center; margin:5px 0;">
+              <span style="display:flex; align-items:center;"><span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#fb923c; margin-right:5px;"></span>Orig. Sched:</span>
+              <b>${oVal.toFixed(2)}%</b>
+          </div>`;
+        }
+
         if (aVal !== null) {
-            let inc = 0;
-            if (nearestIdx > 0) {
-                const prevA = getVal(points[nearestIdx - 1].actual) || 0;
-                inc = aVal - prevA;
-            }
-            const incStr = inc > 0 ? ` <span style="color:#6ee7b7; font-size:10px; margin-left:6px;" title="Accomplished this week">(+${inc.toFixed(2)}%)</span>` : '';
-            actStr = `<div style="display:flex; justify-content:space-between; align-items:center; margin:5px 0;">
-                <span style="display:flex; align-items:center;"><span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#34d399; margin-right:5px;"></span>Actual:</span> 
-                <span style="display:flex; align-items:center;"><b>${aVal.toFixed(2)}%</b>${incStr}</span>
-            </div>`;
+          let inc = 0;
+          if (nearestIdx > 0) {
+            const prevA = getVal(points[nearestIdx - 1].actual) || 0;
+            inc = aVal - prevA;
+          }
+          const incStr = inc > 0 ? ` <span style="color:#6ee7b7; font-size:10px; margin-left:6px;" title="Accomplished this week">(+${inc.toFixed(2)}%)</span>` : '';
+          actStr = `<div style="display:flex; justify-content:space-between; align-items:center; margin:5px 0;">
+              <span style="display:flex; align-items:center;"><span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#34d399; margin-right:5px;"></span>Actual:</span>
+              <span style="display:flex; align-items:center;"><b>${aVal.toFixed(2)}%</b>${incStr}</span>
+          </div>`;
         }
 
-        // 6. Render PCMA
         if (cVal !== null) {
-            pcmaStr = `<div style="display:flex; justify-content:space-between; align-items:center; margin:5px 0;">
-                <span style="display:flex; align-items:center;"><span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#c084fc; margin-right:5px;"></span>PCMA:</span> 
-                <b>${cVal.toFixed(2)}%</b>
-            </div>`;
+          pcmaStr = `<div style="display:flex; justify-content:space-between; align-items:center; margin:5px 0;">
+              <span style="display:flex; align-items:center;"><span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#c084fc; margin-right:5px;"></span>PCMA:</span>
+              <b>${cVal.toFixed(2)}%</b>
+          </div>`;
         }
 
-        // 7. Render Slippage
-        if (aVal !== null && pVal !== null && nearest.timeIndex > 0) {
-            const diff = aVal - pVal;
-            const sign = diff >= 0 ? '+' : '';
-            const color = diff >= 0 ? '#34d399' : '#f87171';
-            slipStr = `<div style="display:flex; justify-content:space-between; margin-top:8px; padding-top:5px; border-top:1px dashed rgba(255,255,255,0.2); color:${color};">
-                <span>Slippage:</span> <b>${sign}${diff.toFixed(2)}%</b>
-            </div>`;
+        if (aVal !== null && pVal !== null && !nearest.isNtp) {
+          const diff = aVal - pVal;
+          const sign = diff >= 0 ? '+' : '';
+          const color = diff >= 0 ? '#34d399' : '#f87171';
+          slipStr = `<div style="display:flex; justify-content:space-between; margin-top:8px; padding-top:5px; border-top:1px dashed rgba(255,255,255,0.2); color:${color};">
+              <span>Slippage:</span> <b>${sign}${diff.toFixed(2)}%</b>
+          </div>`;
         }
 
-        // 8. Inject Safely formatted HTML directly to Tooltip
         tooltip.innerHTML = `
           <div style="font-weight:900; font-size:0.8rem; color:#38bdf8; border-bottom:1px solid rgba(255,255,255,0.2); padding-bottom:5px; margin-bottom:6px; text-transform:uppercase; text-align:center; display:flex; flex-direction:column; gap:2px;">
               <span>${nearest.label}</span>
               <span style="font-size:0.65rem; color:#cbd5e1; font-weight:800;">${nearest.fullDate}</span>
           </div>
           ${planStr}
+          ${origStr}
           ${actStr}
           ${pcmaStr}
           ${slipStr}
         `;
 
         tooltip.style.display = 'block';
-        
-        // Dynamically position tooltip to NEVER get clipped
         tooltip.style.left = `${Math.max(100, Math.min(rect.width - 100, domX))}px`;
-        
-        // If mouse is high up, put tooltip below the cursor. If mouse is low, put tooltip above.
-        if (mouseY < rect.height / 2) {
-            tooltip.style.transform = 'translate(-50%, 20px)';
-        } else {
-            tooltip.style.transform = 'translate(-50%, -115%)';
-        }
+        tooltip.style.transform = mouseY < rect.height / 2 ? 'translate(-50%, 20px)' : 'translate(-50%, -115%)';
         tooltip.style.top = `${mouseY}px`;
       };
 
-      // Pass the full event (e) instead of just clientX
       svg.addEventListener('mousemove', (e) => handleMove(e));
       svg.addEventListener('mouseleave', () => {
         tooltip.style.display = 'none';
         if (crosshair) crosshair.setAttribute('opacity', '0');
       });
-
-      svg.addEventListener('touchmove', (e) => {
-        if (e.touches.length > 0) handleMove(e);
-      }, { passive: true });
-
+      svg.addEventListener('touchmove', (e) => { if (e.touches.length > 0) handleMove(e); }, { passive: true });
       svg.addEventListener('touchend', () => {
         setTimeout(() => {
           tooltip.style.display = 'none';
