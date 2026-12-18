@@ -60,11 +60,11 @@
             </div>
 
             <h1 class="text-4xl font-extrabold tracking-tight bg-gradient-to-r from-white via-slate-100 to-cyan-200 bg-clip-text text-transparent mb-2">Scanner Pro</h1>
-            <p id="statusText" class="text-slate-400 text-center text-sm mb-6 leading-relaxed max-w-xs">GPU-accelerated scanning, zero-lag edge AI, and whole-page clarity.</p>
+            <p id="statusText" class="text-slate-400 text-center text-sm mb-6 leading-relaxed max-w-xs">Accurate paper edge lock on any desk, zero-lag capture, and GPU whole-page clarity.</p>
 
             <div class="flex flex-wrap justify-center gap-2 mb-9">
                 <span class="px-3 py-1 rounded-full text-xs font-semibold bg-white/10 border border-white/10 text-cyan-300">⚡ Instant Launch</span>
-                <span class="px-3 py-1 rounded-full text-xs font-semibold bg-white/10 border border-white/10 text-violet-300">🚀 GPU WebGL2</span>
+                <span class="px-3 py-1 rounded-full text-xs font-semibold bg-white/10 border border-white/10 text-violet-300">🎯 Multi-Surface AI</span>
                 <span class="px-3 py-1 rounded-full text-xs font-semibold bg-white/10 border border-white/10 text-emerald-300">🔍 Anti-Blur Picker</span>
             </div>
 
@@ -337,22 +337,55 @@
 
     <script>
         // =========================================================================
-        // 1. ZERO-DEPENDENCY BACKGROUND EDGE-DETECTION WEB WORKER (~2–5ms/frame)
+        // 1. MULTI-SURFACE PAPER EDGE DETECTOR WEB WORKER
+        //    Handles Black, Brown Wood, White, and Colored/Patterned Tables
         // =========================================================================
         const EDGE_WORKER_CODE = `
-            let luma = null, blur = null, grad = null, mask = null, visited = null, queue = null;
+            let rArr = null, gArr = null, bArr = null, tmpArr = null;
+            let rBlur = null, gBlur = null, bBlur = null;
+            let luma = null, paperScore = null, grad = null;
+            let mask = null, mask2 = null, visited = null, queue = null;
             let curW = 0, curH = 0;
+            let prevQuad = null;
 
             function ensureBufs(w, h) {
                 if (curW === w && curH === h) return;
                 curW = w; curH = h;
                 const n = w * h;
+                rArr = new Uint8Array(n); gArr = new Uint8Array(n); bArr = new Uint8Array(n);
+                tmpArr = new Uint8Array(n);
+                rBlur = new Uint8Array(n); gBlur = new Uint8Array(n); bBlur = new Uint8Array(n);
                 luma = new Uint8Array(n);
-                blur = new Uint8Array(n);
+                paperScore = new Uint8Array(n);
                 grad = new Uint8Array(n);
                 mask = new Uint8Array(n);
+                mask2 = new Uint8Array(n);
                 visited = new Uint8Array(n);
                 queue = new Int32Array(n);
+            }
+
+            // Fast separable 5x5 box blur suppresses wood grain & table weave
+            function boxBlur5(src, dst, tmp, w, h) {
+                for (let y = 0; y < h; y++) {
+                    const row = y * w;
+                    for (let x = 0; x < w; x++) {
+                        const x0 = x > 1 ? x - 2 : 0;
+                        const x1 = x > 0 ? x - 1 : 0;
+                        const x3 = x + 1 < w ? x + 1 : w - 1;
+                        const x4 = x + 2 < w ? x + 2 : w - 1;
+                        tmp[row + x] = ((src[row + x0] + src[row + x1] + src[row + x] + src[row + x3] + src[row + x4]) * 51) >> 8;
+                    }
+                }
+                for (let y = 0; y < h; y++) {
+                    const r0 = (y > 1 ? y - 2 : 0) * w;
+                    const r1 = (y > 0 ? y - 1 : 0) * w;
+                    const r2 = y * w;
+                    const r3 = (y + 1 < h ? y + 1 : h - 1) * w;
+                    const r4 = (y + 2 < h ? y + 2 : h - 1) * w;
+                    for (let x = 0; x < w; x++) {
+                        dst[r2 + x] = ((tmp[r0 + x] + tmp[r1 + x] + tmp[r2 + x] + tmp[r3 + x] + tmp[r4 + x]) * 51) >> 8;
+                    }
+                }
             }
 
             function orderCorners(pts) {
@@ -399,7 +432,6 @@
                 return lower.concat(upper);
             }
 
-            // Visvalingam-Whyatt: collapses convex hull cleanly to the 4 dominant corners
             function simplifyHullToQuad(hull) {
                 if (hull.length <= 4) return hull;
                 const pts = hull.slice();
@@ -418,11 +450,88 @@
                 return pts;
             }
 
-            function scoreQuad(quad, hullArea, imgArea, w, h) {
-                if (quad.length !== 4) return 0;
+            // Sample real Color-Sobel edge support along all 4 sides (rejects shadows & frame borders!)
+            function evaluateEdgeSupport(ord, w, h, edgeThresh) {
+                let minSide = 1.0, sumSide = 0.0, borderPinnedSides = 0;
+                const samples = 10;
+
+                for (let s = 0; s < 4; s++) {
+                    const p0 = ord[s], p1 = ord[(s + 1) % 4];
+                    const dx = p1.x - p0.x, dy = p1.y - p0.y;
+                    const len = Math.hypot(dx, dy) || 1;
+                    const nx = -dy / len, ny = dx / len;
+
+                    // Reject sides riding right on the outer camera frame edge
+                    const onBorder = (
+                        (p0.x <= 3 && p1.x <= 3) || (p0.x >= w - 4 && p1.x >= w - 4) ||
+                        (p0.y <= 3 && p1.y <= 3) || (p0.y >= h - 4 && p1.y >= h - 4)
+                    );
+                    if (onBorder) borderPinnedSides++;
+
+                    let hits = 0;
+                    for (let k = 0; k < samples; k++) {
+                        const t = 0.12 + 0.76 * (k / (samples - 1));
+                        const sx = p0.x + dx * t;
+                        const sy = p0.y + dy * t;
+                        let maxG = 0;
+                        // Search +-2px along normal for crisp edge peak
+                        for (let d = -2; d <= 2; d++) {
+                            const ix = Math.round(sx + nx * d);
+                            const iy = Math.round(sy + ny * d);
+                            if (ix >= 2 && ix < w - 2 && iy >= 2 && iy < h - 2) {
+                                const g = grad[iy * w + ix];
+                                if (g > maxG) maxG = g;
+                            }
+                        }
+                        if (maxG >= edgeThresh) hits++;
+                    }
+                    const ratio = hits / samples;
+                    if (ratio < minSide) minSide = ratio;
+                    sumSide += ratio;
+                }
+                return { minSide, avgSide: sumSide / 4, borderPinnedSides };
+            }
+
+            // Verify interior vs exterior distinction (paper differs cleanly from desk outside)
+            function evaluateInteriorContrast(ord, w, h) {
+                const cx = (ord[0].x + ord[1].x + ord[2].x + ord[3].x) * 0.25;
+                const cy = (ord[0].y + ord[1].y + ord[2].y + ord[3].y) * 0.25;
+                let inR = 0, inG = 0, inB = 0, inL = 0, inCnt = 0;
+                for (let i = 0; i < 4; i++) {
+                    for (const f of [0.35, 0.72]) {
+                        const ix = Math.max(0, Math.min(w - 1, Math.round(cx + (ord[i].x - cx) * f)));
+                        const iy = Math.max(0, Math.min(h - 1, Math.round(cy + (ord[i].y - cy) * f)));
+                        const idx = iy * w + ix;
+                        inR += rBlur[idx]; inG += gBlur[idx]; inB += bBlur[idx]; inL += luma[idx];
+                        inCnt++;
+                    }
+                }
+                inR /= inCnt; inG /= inCnt; inB /= inCnt; inL /= inCnt;
+
+                let outDiffSum = 0, outCnt = 0;
+                for (let s = 0; s < 4; s++) {
+                    const p0 = ord[s], p1 = ord[(s + 1) % 4];
+                    const mx = (p0.x + p1.x) * 0.5, my = (p0.y + p1.y) * 0.5;
+                    let ox = mx - cx, oy = my - cy;
+                    const oLen = Math.hypot(ox, oy) || 1;
+                    const px = Math.round(mx + (ox / oLen) * 6);
+                    const py = Math.round(my + (oy / oLen) * 6);
+                    if (px >= 1 && px < w - 1 && py >= 1 && py < h - 1) {
+                        const idx = py * w + px;
+                        const colorDist = Math.abs(inR - rBlur[idx]) + Math.abs(inG - gBlur[idx]) + Math.abs(inB - bBlur[idx]);
+                        outDiffSum += colorDist;
+                        outCnt++;
+                    }
+                }
+                const avgColorDist = outCnt > 0 ? outDiffSum / outCnt : 25;
+                return { inL, avgColorDist };
+            }
+
+            function scoreQuad(quad, hullArea, imgArea, w, h, edgeThresh) {
+                if (quad.length !== 4) return null;
                 const qArea = polyArea(quad);
-                if (qArea < imgArea * 0.07 || qArea > imgArea * 0.95) return 0;
-                if (hullArea > 0 && qArea / hullArea < 0.84) return 0;
+                if (qArea < imgArea * 0.06 || qArea > imgArea * 0.90) return null;
+                if (hullArea > 0 && qArea / hullArea < 0.85) return null;
 
                 const ord = orderCorners(quad);
                 let maxCos = 0;
@@ -435,62 +544,72 @@
                     if (cos > maxCos) maxCos = cos;
                     lens.push(Math.hypot(ord[(j + 1) % 4].x - p0.x, ord[(j + 1) % 4].y - p0.y));
                 }
-                if (maxCos > 0.72) return 0;
-                if (Math.min(...lens) < Math.min(w, h) * 0.14) return 0;
+                if (maxCos > 0.68) return null;
+                if (Math.min(...lens) < Math.min(w, h) * 0.14) return null;
                 const opp1 = Math.max(lens[0], lens[2]) / (Math.min(lens[0], lens[2]) + 1);
                 const opp2 = Math.max(lens[1], lens[3]) / (Math.min(lens[1], lens[3]) + 1);
-                if (opp1 > 3.6 || opp2 > 3.6) return 0;
+                if (opp1 > 3.2 || opp2 > 3.2) return null;
 
-                return (qArea / imgArea) * (1 - maxCos * 0.65);
+                const edge = evaluateEdgeSupport(ord, w, h, edgeThresh);
+                if (edge.borderPinnedSides >= 2) return null;
+                if (edge.minSide < 0.30 || edge.avgSide < 0.45) return null;
+
+                const contrast = evaluateInteriorContrast(ord, w, h);
+                if (contrast.avgColorDist < 22) return null;
+
+                let score = (qArea / imgArea) * (1 - maxCos * 0.55) * (0.45 + 0.55 * edge.avgSide) * Math.min(1.5, contrast.avgColorDist / 50);
+
+                // Temporal continuity bonus prevents flickering to background edges
+                if (prevQuad) {
+                    const drift = Math.max(...ord.map((p, i) => Math.hypot(p.x - prevQuad[i].x, p.y - prevQuad[i].y)));
+                    if (drift < w * 0.08) score *= 1.22;
+                }
+
+                return { quad: ord, score, edgeAvg: edge.avgSide, minSide: edge.minSide };
             }
 
-            function findQuadFromMask(w, h, isEdgeMask) {
+            function extractBestFromMask(binMask, w, h, isEdgeOutline, edgeThresh) {
                 visited.fill(0);
                 const imgArea = w * h;
-                let bestScore = 0;
-                let bestQuad = null;
+                let best = null;
 
-                for (let y = 1; y < h - 1; y++) {
+                for (let y = 2; y < h - 2; y++) {
                     const rowOff = y * w;
-                    for (let x = 1; x < w - 1; x++) {
+                    for (let x = 2; x < w - 2; x++) {
                         const idx = rowOff + x;
-                        if (mask[idx] === 0 || visited[idx]) continue;
+                        if (binMask[idx] === 0 || visited[idx]) continue;
 
                         let head = 0, tail = 0;
                         queue[tail++] = idx;
                         visited[idx] = 1;
 
                         let minX = x, maxX = x, minY = y, maxY = y;
-                        const boundaryPts = [];
+                        const bndPts = [];
 
                         while (head < tail) {
                             const cur = queue[head++];
-                            const cx = cur % w;
-                            const cy = (cur / w) | 0;
-                            if (cx < minX) minX = cx;
-                            if (cx > maxX) maxX = cx;
-                            if (cy < minY) minY = cy;
-                            if (cy > maxY) maxY = cy;
+                            const cx = cur % w, cy = (cur / w) | 0;
+                            if (cx < minX) minX = cx; if (cx > maxX) maxX = cx;
+                            if (cy < minY) minY = cy; if (cy > maxY) maxY = cy;
 
-                            let isBnd = isEdgeMask;
-                            if (!isEdgeMask) {
-                                isBnd = cx <= 1 || cx >= w - 2 || cy <= 1 || cy >= h - 2 ||
-                                    mask[cur - 1] === 0 || mask[cur + 1] === 0 ||
-                                    mask[cur - w] === 0 || mask[cur + w] === 0;
+                            let isBnd = isEdgeOutline;
+                            if (!isEdgeOutline) {
+                                isBnd = cx <= 2 || cx >= w - 3 || cy <= 2 || cy >= h - 3 ||
+                                    binMask[cur - 1] === 0 || binMask[cur + 1] === 0 ||
+                                    binMask[cur - w] === 0 || binMask[cur + w] === 0;
                             }
-                            if (isBnd) boundaryPts.push({ x: cx, y: cy });
+                            if (isBnd) bndPts.push({ x: cx, y: cy });
 
-                            // 8-neighbors
                             for (let dy = -1; dy <= 1; dy++) {
                                 const ny = cy + dy;
-                                if (ny <= 0 || ny >= h - 1) continue;
+                                if (ny < 2 || ny >= h - 2) continue;
                                 const nRow = ny * w;
                                 for (let dx = -1; dx <= 1; dx++) {
                                     if (dx === 0 && dy === 0) continue;
                                     const nx = cx + dx;
-                                    if (nx <= 0 || nx >= w - 1) continue;
+                                    if (nx < 2 || nx >= w - 2) continue;
                                     const nIdx = nRow + nx;
-                                    if (mask[nIdx] && !visited[nIdx]) {
+                                    if (binMask[nIdx] && !visited[nIdx]) {
                                         visited[nIdx] = 1;
                                         queue[tail++] = nIdx;
                                     }
@@ -499,20 +618,43 @@
                         }
 
                         const bboxArea = (maxX - minX) * (maxY - minY);
-                        if (bboxArea < imgArea * 0.11 || boundaryPts.length < 16) continue;
+                        if (bboxArea < imgArea * 0.08 || bndPts.length < 18) continue;
 
-                        const hull = convexHull(boundaryPts);
+                        const hull = convexHull(bndPts);
                         if (hull.length < 4) continue;
                         const hullArea = polyArea(hull);
                         const quad = simplifyHullToQuad(hull);
-                        const score = scoreQuad(quad, hullArea, imgArea, w, h);
-                        if (score > bestScore) {
-                            bestScore = score;
-                            bestQuad = orderCorners(quad);
+                        const res = scoreQuad(quad, hullArea, imgArea, w, h, edgeThresh);
+                        if (res && (!best || res.score > best.score)) best = res;
+                    }
+                }
+                return best;
+            }
+
+            // Morphological 5x5 close (dilate 2px then erode 2px) seals dark text on paper edges
+            function morphClose3(srcMask, tmpMask, w, h) {
+                tmpMask.fill(0);
+                for (let y = 2; y < h - 2; y++) {
+                    const r = y * w;
+                    for (let x = 2; x < w - 2; x++) {
+                        const i = r + x;
+                        if (srcMask[i] || srcMask[i-1] || srcMask[i+1] || srcMask[i-w] || srcMask[i+w] ||
+                            srcMask[i-w-1] || srcMask[i-w+1] || srcMask[i+w-1] || srcMask[i+w+1]) {
+                            tmpMask[i] = 1;
                         }
                     }
                 }
-                return bestQuad;
+                srcMask.fill(0);
+                for (let y = 2; y < h - 2; y++) {
+                    const r = y * w;
+                    for (let x = 2; x < w - 2; x++) {
+                        const i = r + x;
+                        if (tmpMask[i] && tmpMask[i-1] && tmpMask[i+1] && tmpMask[i-w] && tmpMask[i+w] &&
+                            tmpMask[i-w-1] && tmpMask[i-w+1] && tmpMask[i+w-1] && tmpMask[i+w+1]) {
+                            srcMask[i] = 1;
+                        }
+                    }
+                }
             }
 
             function otsuThreshold(hist, total) {
@@ -537,70 +679,140 @@
                 ensureBufs(w, h);
                 const n = w * h;
                 for (let i = 0, j = 0; i < n; i++, j += 4) {
-                    luma[i] = (77 * rgba[j] + 150 * rgba[j + 1] + 29 * rgba[j + 2]) >> 8;
+                    rArr[i] = rgba[j];
+                    gArr[i] = rgba[j + 1];
+                    bArr[i] = rgba[j + 2];
                 }
 
-                // 3x3 Gaussian blur + histogram
-                const hist = new Int32Array(256);
-                for (let y = 1; y < h - 1; y++) {
-                    const r = y * w;
-                    for (let x = 1; x < w - 1; x++) {
-                        const i = r + x;
-                        const v = (
-                            luma[i - w - 1] + 2 * luma[i - w] + luma[i - w + 1] +
-                            2 * luma[i - 1] + 4 * luma[i] + 2 * luma[i + 1] +
-                            luma[i + w - 1] + 2 * luma[i + w] + luma[i + w + 1]
-                        ) >> 4;
-                        blur[i] = v;
-                        hist[v]++;
-                    }
-                }
+                // 1. Suppress table grain/texture with 5x5 separable blur on R, G, B
+                boxBlur5(rArr, rBlur, tmpArr, w, h);
+                boxBlur5(gArr, gBlur, tmpArr, w, h);
+                boxBlur5(bArr, bBlur, tmpArr, w, h);
 
-                // Pass 1: Otsu bright document segmentation (white/light paper on surface)
-                const thresh = otsuThreshold(hist, (w - 2) * (h - 2));
-                mask.fill(0);
-                for (let y = 1; y < h - 1; y++) {
-                    const r = y * w;
-                    for (let x = 1; x < w - 1; x++) {
-                        if (blur[r + x] > thresh) mask[r + x] = 1;
-                    }
-                }
-                let quad = findQuadFromMask(w, h, false);
-                if (quad) return quad;
-
-                // Pass 2: Sobel Edge Loop fallback (colored paper / light-on-light)
+                // 2. Compute Luma, Neutral-Paper Score (suppresses brown/colored tables!), and Color-Sobel Gradients
+                const histPaper = new Int32Array(256);
                 let gradSum = 0;
                 grad.fill(0);
+
                 for (let y = 1; y < h - 1; y++) {
                     const r = y * w;
                     for (let x = 1; x < w - 1; x++) {
                         const i = r + x;
-                        const gx = -blur[i - w - 1] + blur[i - w + 1] - 2 * blur[i - 1] + 2 * blur[i + 1] - blur[i + w - 1] + blur[i + w + 1];
-                        const gy = -blur[i - w - 1] - 2 * blur[i - w] - blur[i - w + 1] + blur[i + w - 1] + 2 * blur[i + w] + blur[i + w + 1];
-                        const g = Math.min(255, (Math.abs(gx) + Math.abs(gy)) >> 1);
+                        const rv = rBlur[i], gv = gBlur[i], bv = bBlur[i];
+                        const lum = (77 * rv + 150 * gv + 29 * bv) >> 8;
+                        luma[i] = lum;
+
+                        const maxC = rv > gv ? (rv > bv ? rv : bv) : (gv > bv ? gv : bv);
+                        const minC = rv < gv ? (rv < bv ? rv : bv) : (gv < bv ? gv : bv);
+                        const chroma = maxC - minC;
+                        // Paper is bright & neutral; brown wood / colored desks have high chroma
+                        const ps = Math.max(0, Math.min(255, lum - ((chroma * 166) >> 8)));
+                        paperScore[i] = ps;
+                        histPaper[ps]++;
+
+                        // Color-Sobel (catches colored paper even if same brightness as table)
+                        const grx = Math.abs(-rBlur[i-w-1] + rBlur[i-w+1] - 2*rBlur[i-1] + 2*rBlur[i+1] - rBlur[i+w-1] + rBlur[i+w+1]);
+                        const gry = Math.abs(-rBlur[i-w-1] - 2*rBlur[i-w] - rBlur[i-w+1] + rBlur[i+w-1] + 2*rBlur[i+w] + rBlur[i+w+1]);
+                        const ggx = Math.abs(-gBlur[i-w-1] + gBlur[i-w+1] - 2*gBlur[i-1] + 2*gBlur[i+1] - gBlur[i+w-1] + gBlur[i+w+1]);
+                        const ggy = Math.abs(-gBlur[i-w-1] - 2*gBlur[i-w] - gBlur[i-w+1] + gBlur[i+w-1] + 2*gBlur[i+w] + gBlur[i+w+1]);
+                        const gbx = Math.abs(-bBlur[i-w-1] + bBlur[i-w+1] - 2*bBlur[i-1] + 2*bBlur[i+1] - bBlur[i+w-1] + bBlur[i+w+1]);
+                        const gby = Math.abs(-bBlur[i-w-1] - 2*bBlur[i-w] - bBlur[i-w+1] + bBlur[i+w-1] + 2*bBlur[i+w] + bBlur[i+w+1]);
+
+                        const gr = (grx + gry) >> 2;
+                        const gg = (ggx + ggy) >> 2;
+                        const gb = (gbx + gby) >> 2;
+                        const g = Math.min(255, gr > gg ? (gr > gb ? gr : gb) : (gg > gb ? gg : gb));
                         grad[i] = g;
                         gradSum += g;
                     }
                 }
-                const edgeThresh = Math.max(24, Math.min(90, (gradSum / n) * 2.1));
+
+                const edgeThresh = Math.max(18, Math.min(68, Math.round((gradSum / n) * 1.95)));
+
+                // PASS 1: Neutral-Paper Otsu Segmentation (ideal for white/cream paper on black/brown/any desk)
+                const thresh = otsuThreshold(histPaper, (w - 2) * (h - 2));
+                mask.fill(0);
+                for (let y = 2; y < h - 2; y++) {
+                    const r = y * w;
+                    for (let x = 2; x < w - 2; x++) {
+                        if (paperScore[r + x] > thresh) mask[r + x] = 1;
+                    }
+                }
+                morphClose3(mask, mask2, w, h);
+                let best = extractBestFromMask(mask, w, h, false, edgeThresh);
+
+                // If Pass 1 locked strongly on all 4 edges, return immediately
+                if (best && best.minSide >= 0.45 && best.edgeAvg >= 0.60) {
+                    prevQuad = best.quad;
+                    return best.quad;
+                }
+
+                // PASS 2: Color-Sobel Enclosed-Interior Extraction (handles colored paper, sticky notes, dark-on-light)
                 mask.fill(0);
                 for (let y = 2; y < h - 2; y++) {
                     const r = y * w;
                     for (let x = 2; x < w - 2; x++) {
                         const i = r + x;
                         if (grad[i] > edgeThresh) {
-                            // 3x3 dilation seals tiny edge breaks
-                            mask[i - w - 1] = mask[i - w] = mask[i - w + 1] = 1;
-                            mask[i - 1] = mask[i] = mask[i + 1] = 1;
-                            mask[i + w - 1] = mask[i + w] = mask[i + w + 1] = 1;
+                            mask[i] = mask[i-1] = mask[i+1] = mask[i-w] = mask[i+w] = 1;
                         }
                     }
                 }
-                return findQuadFromMask(w, h, true);
+
+                // Flood-fill outside background from image borders through non-edge pixels
+                visited.fill(0);
+                let head = 0, tail = 0;
+                for (let x = 0; x < w; x++) {
+                    if (!mask[x]) { visited[x] = 1; queue[tail++] = x; }
+                    const bIdx = (h - 1) * w + x;
+                    if (!mask[bIdx]) { visited[bIdx] = 1; queue[tail++] = bIdx; }
+                }
+                for (let y = 1; y < h - 1; y++) {
+                    const lIdx = y * w, rIdx = y * w + (w - 1);
+                    if (!mask[lIdx]) { visited[lIdx] = 1; queue[tail++] = lIdx; }
+                    if (!mask[rIdx]) { visited[rIdx] = 1; queue[tail++] = rIdx; }
+                }
+                while (head < tail) {
+                    const cur = queue[head++];
+                    const cx = cur % w, cy = (cur / w) | 0;
+                    if (cx > 0 && !mask[cur - 1] && !visited[cur - 1]) { visited[cur - 1] = 1; queue[tail++] = cur - 1; }
+                    if (cx < w - 1 && !mask[cur + 1] && !visited[cur + 1]) { visited[cur + 1] = 1; queue[tail++] = cur + 1; }
+                    if (cy > 0 && !mask[cur - w] && !visited[cur - w]) { visited[cur - w] = 1; queue[tail++] = cur - w; }
+                    if (cy < h - 1 && !mask[cur + w] && !visited[cur + w]) { visited[cur + w] = 1; queue[tail++] = cur + w; }
+                }
+
+                // Enclosed interior = pixels NOT reached by border flood-fill and NOT edge pixels
+                mask2.fill(0);
+                let interiorCount = 0;
+                for (let y = 2; y < h - 2; y++) {
+                    const r = y * w;
+                    for (let x = 2; x < w - 2; x++) {
+                        const i = r + x;
+                        if (!visited[i] && !mask[i]) {
+                            mask2[i] = 1;
+                            interiorCount++;
+                        }
+                    }
+                }
+
+                if (interiorCount > n * 0.05) {
+                    const cand2 = extractBestFromMask(mask2, w, h, false, edgeThresh);
+                    if (cand2 && (!best || cand2.score > best.score)) best = cand2;
+                }
+
+                // Fallback Pass 2b: Connected Edge Loops (if paper slightly touches frame border)
+                if (!best) {
+                    const cand3 = extractBestFromMask(mask, w, h, true, edgeThresh);
+                    if (cand3) best = cand3;
+                }
+
+                prevQuad = best ? best.quad : null;
+                return prevQuad;
             }
 
             self.onmessage = (e) => {
-                const { id, buffer, width, height } = e.data;
+                const { id, buffer, width, height, reset } = e.data;
+                if (reset) { prevQuad = null; return; }
                 const rgba = new Uint8ClampedArray(buffer);
                 const quad = detect(rgba, width, height);
                 self.postMessage({ id, quad });
@@ -660,7 +872,6 @@
                     }
                 `;
 
-                // Pass 1: Catmull-Rom Bicubic Perspective Warp
                 const FS_WARP = `#version 300 es
                     precision highp float;
                     uniform sampler2D u_tex;
@@ -709,7 +920,6 @@
                     }
                 `;
 
-                // Pass 1b: Local Max Paper Background Estimator (ignores dark ink!)
                 const FS_MAX_PAPER = `#version 300 es
                     precision highp float;
                     uniform sampler2D u_tex;
@@ -729,7 +939,6 @@
                     }
                 `;
 
-                // Pass 1c: Smooth Separable Blur on Illumination Map
                 const FS_BLUR = `#version 300 es
                     precision highp float;
                     uniform sampler2D u_tex;
@@ -748,14 +957,13 @@
                     }
                 `;
 
-                // Pass 2: Two-Scale Anti-Blur Clarity + Document Filter
                 const FS_FINAL = `#version 300 es
                     precision highp float;
                     uniform sampler2D u_tex;
                     uniform sampler2D u_illum;
                     uniform vec2 u_texel;
                     uniform float u_clarity;
-                    uniform int u_filter; // 0=orig, 1=magic, 2=bw, 3=gray
+                    uniform int u_filter;
                     in vec2 v_uv;
                     out vec4 outColor;
 
@@ -763,7 +971,6 @@
                         vec3 c = texture(u_tex, v_uv).rgb;
 
                         if (u_clarity > 0.01) {
-                            // Fine detail radius (1.2px) + De-blur radius (2.8px)
                             vec3 n1 = (
                                 texture(u_tex, v_uv + vec2(u_texel.x, 0.0) * 1.2).rgb +
                                 texture(u_tex, v_uv - vec2(u_texel.x, 0.0) * 1.2).rgb +
@@ -781,20 +988,17 @@
                         }
 
                         if (u_filter == 1) {
-                            // Magic Color: flatten shadows using local paper map + boost contrast/vibrance
                             float bg = max(0.18, texture(u_illum, v_uv).r);
                             c = clamp(c / bg, 0.0, 1.0);
                             c = clamp((c - 0.5) * 1.22 + 0.52, 0.0, 1.0);
                             float l = dot(c, vec3(0.299, 0.587, 0.114));
                             c = clamp(mix(vec3(l), c, 1.22), 0.0, 1.0);
                         } else if (u_filter == 2) {
-                            // B&W Crisp: flatten lighting + steep S-curve for razor-sharp ink
                             float bg = max(0.18, texture(u_illum, v_uv).r);
                             float l = dot(c, vec3(0.299, 0.587, 0.114)) / bg;
                             float bw = smoothstep(0.58, 0.84, l);
                             c = vec3(bw);
                         } else if (u_filter == 3) {
-                            // Grayscale clean document
                             float bg = max(0.18, texture(u_illum, v_uv).r);
                             float l = clamp(dot(c, vec3(0.299, 0.587, 0.114)) / bg, 0.0, 1.0);
                             l = clamp((l - 0.5) * 1.18 + 0.52, 0.0, 1.0);
@@ -810,7 +1014,6 @@
                 this.progBlur = this._link(VS, FS_BLUR);
                 this.progFinal = this._link(VS, FS_FINAL);
 
-                // Quad VAOs: normal (for FBO) & flippedY (for final canvas output)
                 this.vaoFbo = this._makeQuadVAO(false);
                 this.vaoScreen = this._makeQuadVAO(true);
             }
@@ -942,7 +1145,6 @@
                         fboA = this._createFbo(iw, ih);
                         fboB = this._createFbo(iw, ih);
 
-                        // Local Max Paper Estimator
                         gl.bindFramebuffer(gl.FRAMEBUFFER, fboA.fbo);
                         gl.viewport(0, 0, iw, ih);
                         gl.useProgram(this.progMax);
@@ -953,7 +1155,6 @@
                         gl.bindVertexArray(this.vaoFbo);
                         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
-                        // Horizontal Blur
                         gl.bindFramebuffer(gl.FRAMEBUFFER, fboB.fbo);
                         gl.useProgram(this.progBlur);
                         gl.bindTexture(gl.TEXTURE_2D, fboA.tex);
@@ -961,14 +1162,12 @@
                         gl.uniform2f(gl.getUniformLocation(this.progBlur, 'u_dir'), 1 / iw, 0);
                         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
-                        // Vertical Blur -> fboA
                         gl.bindFramebuffer(gl.FRAMEBUFFER, fboA.fbo);
                         gl.bindTexture(gl.TEXTURE_2D, fboB.tex);
                         gl.uniform2f(gl.getUniformLocation(this.progBlur, 'u_dir'), 0, 1 / ih);
                         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
                     }
 
-                    // Final Clarity + Filter Pass -> WebGL Canvas
                     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
                     gl.viewport(0, 0, w, h);
                     gl.useProgram(this.progFinal);
@@ -998,7 +1197,6 @@
         }
 
         function computeHomographyColMajor(srcPts, dstPts) {
-            // Solve 8x8 system mapping srcPts -> dstPts
             const A = [];
             const b = [];
             for (let i = 0; i < 4; i++) {
@@ -1028,7 +1226,6 @@
                 for (let c = r + 1; c < n; c++) sum -= A[r][c] * h[c];
                 h[r] = sum / (A[r][r] || 1e-10);
             }
-            // Column-major 3x3 for WebGL uniformMatrix3fv
             return new Float32Array([
                 h[0], h[3], h[6],
                 h[1], h[4], h[7],
@@ -1060,7 +1257,7 @@
         let smoothCorners = null;
         let lastDetectTime = 0;
         const DETECT_INTERVAL_MS = 45;
-        const PROC_MAX_WIDTH = 180;
+        const PROC_MAX_WIDTH = 168;
 
         let autoScanEnabled = false;
         let autoAnchorCorners = null;
@@ -1167,7 +1364,6 @@
         const exitCloseAppBtn = document.getElementById('exitCloseAppBtn');
         const exitCancelBtn = document.getElementById('exitCancelBtn');
 
-        // Worker Message Handler
         edgeWorker.onmessage = (e) => {
             const { id, quad } = e.data;
             workerBusy = false;
@@ -1228,9 +1424,6 @@
                 exitWarningModal.classList.remove('flex');
             });
 
-            // ==========================================
-            // CAMERA SETUP & CONTROLS
-            // ==========================================
             async function enumerateRearLenses() {
                 if (!navigator.mediaDevices?.enumerateDevices) return;
                 try {
@@ -1252,6 +1445,7 @@
 
             async function startScanner(forcedDeviceId = null) {
                 stopCamera();
+                edgeWorker.postMessage({ reset: true });
                 importQueue = [];
                 importTotal = 0;
 
@@ -1427,9 +1621,6 @@
                 }
             });
 
-            // ==========================================
-            // 60FPS RENDER LOOP & WORKER DISPATCH
-            // ==========================================
             function renderLiveLoop(now) {
                 if (!isStreaming) return;
                 const vW = videoElement.videoWidth, vH = videoElement.videoHeight;
@@ -1480,7 +1671,7 @@
 
                 if (!smoothCorners) {
                     liveStatusDot.className = 'w-2 h-2 rounded-full bg-amber-400 shrink-0';
-                    liveStatusText.textContent = 'Hold flat · Tap to focus';
+                    liveStatusText.textContent = 'Point at paper · Tap to focus';
                     autoStableStart = 0;
                     autoAnchorCorners = null;
                     autoProgressRing.style.opacity = '0';
@@ -1541,14 +1732,11 @@
                     }
                 } else {
                     liveStatusDot.className = 'w-2 h-2 rounded-full bg-emerald-400 shrink-0';
-                    liveStatusText.textContent = 'Edges locked · Tap shutter';
+                    liveStatusText.textContent = 'Paper locked · Tap shutter';
                     autoProgressRing.style.opacity = '0';
                 }
             }
 
-            // ==========================================
-            // LUCKY-FRAME BURST CAPTURE (ANTI-BLUR)
-            // ==========================================
             function computeSharpnessScore(source) {
                 const sw = 160, sh = 120;
                 const c = document.createElement('canvas');
@@ -1638,7 +1826,6 @@
 
                 stopCamera();
 
-                // Smart Rapid Flow: if edges are cleanly locked, skip Crop screen -> instant Review!
                 if (mappedCorners && mappedCorners.length === 4) {
                     fullUncroppedCanvas = fullCanvas;
                     editableCorners = mappedCorners.map(c => ({ ...c }));
@@ -1654,6 +1841,7 @@
 
             function detectCornersStaticAsync(canvas) {
                 return new Promise((resolve) => {
+                    edgeWorker.postMessage({ reset: true });
                     const pW = Math.min(PROC_MAX_WIDTH, canvas.width);
                     const pH = Math.max(1, Math.round(canvas.height * (pW / canvas.width)));
                     const tmp = document.createElement('canvas');
@@ -1735,9 +1923,6 @@
                 presentCropConfirmation(c, corners);
             }
 
-            // ==========================================
-            // CROP CONFIRMATION + 2.4x MAGNIFIER
-            // ==========================================
             function presentCropConfirmation(sourceCanvas, corners) {
                 fullUncroppedCanvas = sourceCanvas;
                 const w = sourceCanvas.width, h = sourceCanvas.height;
@@ -1917,9 +2102,6 @@
                 executeWarpAndReview(fullUncroppedCanvas, editableCorners);
             });
 
-            // ==========================================
-            // GPU WARP + CLARITY + FILTER REVIEW
-            // ==========================================
             async function executeWarpAndReview(sourceCanvas, corners) {
                 let masterCanvas = null;
                 if (corners && corners.length === 4 && !isFullFrameExact(corners, sourceCanvas.width, sourceCanvas.height)) {
@@ -1944,8 +2126,8 @@
                     height: masterCanvas.height,
                     masterCanvas,
                     activeFilter: 'original',
-                    clarityIdx: 1, // Default: Crisp
-                    cache: {},     // key -> { blob, url }
+                    clarityIdx: 1,
+                    cache: {},
                     blob: null,
                     url: ''
                 };
@@ -2059,9 +2241,6 @@
                 else showSaveScreen();
             });
 
-            // ==========================================
-            // SAVE STUDIO & FAST PDF EXPORT
-            // ==========================================
             function showSaveScreen() {
                 mainAppContainer.classList.add('hidden');
                 saveScreen.classList.remove('hidden');
@@ -2253,9 +2432,6 @@
                 if (confirm('Discard all scanned pages and start over?')) resetToStart();
             });
 
-            // ==========================================
-            // UTILITIES
-            // ==========================================
             function showView(viewName) {
                 mainAppContainer.classList.remove('hidden');
                 cameraView.classList.add('hidden');
