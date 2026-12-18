@@ -125,8 +125,9 @@
                 </div>
             </div>
 
-            <!-- Zoom Pills -->
+            <!-- Zoom & 0.6x Wide Pills -->
             <div id="zoomControls" class="hidden absolute bottom-36 left-1/2 -translate-x-1/2 z-30 flex items-center space-x-1.5 bg-black/55 backdrop-blur-xl border border-white/15 px-2 py-1 rounded-full">
+                <button id="wide06Btn" data-zoom="0.6" class="zoom-pill hidden px-2.5 py-1 rounded-full text-[11px] font-bold text-slate-200">0.6×</button>
                 <button data-zoom="1" class="zoom-pill px-2.5 py-1 rounded-full text-[11px] font-bold text-slate-950 bg-white">1×</button>
                 <button data-zoom="1.5" class="zoom-pill px-2.5 py-1 rounded-full text-[11px] font-bold text-slate-200">1.5×</button>
                 <button data-zoom="2" class="zoom-pill px-2.5 py-1 rounded-full text-[11px] font-bold text-slate-200">2×</button>
@@ -1252,6 +1253,12 @@
         let hdModeEnabled = false;
         let rearCameras = [];
         let activeRearIndex = 0;
+        let mainCameraId = null;
+        let ultraWideCameraId = null;
+        let hasHardwareWideZoom = false;
+        let isWideLensActive = false;
+        let activeZoomLabel = 0.6;
+        let autoPickedDefaultWide = false;
 
         let targetCorners = null;
         let smoothCorners = null;
@@ -1309,6 +1316,7 @@
         const switchLensBtn = document.getElementById('switchLensBtn');
         const torchBtn = document.getElementById('torchBtn');
         const zoomControls = document.getElementById('zoomControls');
+        const wide06Btn = document.getElementById('wide06Btn');
         const autoScanToggleBtn = document.getElementById('autoScanToggleBtn');
         const autoScanLabel = document.getElementById('autoScanLabel');
         const autoProgressRing = document.getElementById('autoProgressRing');
@@ -1431,19 +1439,28 @@
                     const cams = devices.filter(d => d.kind === 'videoinput');
                     const back = cams.filter(d => !/front|user|facetime/i.test(d.label));
                     rearCameras = back.length >= 2 ? back : (cams.length >= 2 ? cams : []);
+
+                    const activeId = videoTrack?.getSettings?.().deviceId || null;
+                    if (!mainCameraId && activeId) mainCameraId = activeId;
+
                     if (rearCameras.length >= 2) {
                         switchLensBtn.classList.remove('hidden');
-                        const activeId = videoTrack?.getSettings?.().deviceId;
                         const found = rearCameras.findIndex(c => c.deviceId === activeId);
                         if (found !== -1) activeRearIndex = found;
                         switchLensBtn.textContent = `Lens ${activeRearIndex + 1}/${rearCameras.length}`;
+
+                        // Identify Ultra-Wide (0.6x) lens by label, or fallback to secondary rear sensor
+                        const labeledWide = rearCameras.find(c => /ultra|0\.5|0\.6|wide/i.test(c.label) && c.deviceId !== mainCameraId);
+                        const fallbackWide = rearCameras.find(c => c.deviceId !== mainCameraId);
+                        ultraWideCameraId = (labeledWide || fallbackWide)?.deviceId || null;
                     } else {
                         switchLensBtn.classList.add('hidden');
+                        ultraWideCameraId = null;
                     }
                 } catch {}
             }
 
-            async function startScanner(forcedDeviceId = null) {
+            async function startScanner(forcedDeviceId = null, desiredZoom = null) {
                 stopCamera();
                 edgeWorker.postMessage({ reset: true });
                 importQueue = [];
@@ -1454,6 +1471,12 @@
                     cameraPageBadge.classList.remove('hidden');
                 } else {
                     cameraPageBadge.classList.add('hidden');
+                }
+
+                // Reuse active lens when adding more pages if user already picked one
+                if (!forcedDeviceId && autoPickedDefaultWide) {
+                    if (activeZoomLabel === 0.6 && ultraWideCameraId) forcedDeviceId = ultraWideCameraId;
+                    else if (mainCameraId) forcedDeviceId = mainCameraId;
                 }
 
                 try {
@@ -1481,27 +1504,63 @@
                     videoElement.muted = true;
                     await videoElement.play().catch(() => {});
 
+                    await enumerateRearLenses();
+
+                    const caps = videoTrack?.getCapabilities?.() || {};
+                    hasHardwareWideZoom = !!(caps.zoom && caps.zoom.min <= 0.75);
+
+                    // Auto-switch to 0.6x Ultra-Wide lens by default on first open if supported via separate sensor
+                    if (!autoPickedDefaultWide && !hasHardwareWideZoom && ultraWideCameraId && videoTrack?.getSettings?.().deviceId !== ultraWideCameraId) {
+                        autoPickedDefaultWide = true;
+                        activeZoomLabel = 0.6;
+                        return startScanner(ultraWideCameraId, 0.6);
+                    }
+                    autoPickedDefaultWide = true;
+
+                    const activeId = videoTrack?.getSettings?.().deviceId;
+                    isWideLensActive = !!(ultraWideCameraId && activeId === ultraWideCameraId);
+
                     imageCapturer = (typeof ImageCapture !== 'undefined' && videoTrack) ? new ImageCapture(videoTrack) : null;
                     hdModeBtn.classList.toggle('hidden', !imageCapturer);
                     updateHdModeUI();
 
                     torchOn = false;
                     torchBtn.classList.add('hidden');
-                    zoomControls.classList.add('hidden');
-
-                    if (videoTrack && typeof videoTrack.getCapabilities === 'function') {
-                        const caps = videoTrack.getCapabilities();
-                        if (caps.torch) { torchBtn.classList.remove('hidden'); updateTorchUI(); }
-                        if (caps.focusMode?.includes('continuous')) {
-                            videoTrack.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
-                        }
-                        if (caps.zoom && caps.zoom.max > 1.1) {
-                            zoomControls.classList.remove('hidden');
-                            updateZoomPillsUI(1);
-                        }
+                    if (caps.torch) { torchBtn.classList.remove('hidden'); updateTorchUI(); }
+                    if (caps.focusMode?.includes('continuous')) {
+                        videoTrack.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
                     }
 
-                    await enumerateRearLenses();
+                    // Determine active zoom (default 0.6x when supported)
+                    let targetZoomLabel = desiredZoom ?? activeZoomLabel;
+                    if (targetZoomLabel === 0.6 && !hasHardwareWideZoom && !isWideLensActive) {
+                        targetZoomLabel = 1;
+                    }
+                    activeZoomLabel = targetZoomLabel;
+
+                    if (caps.zoom && targetZoomLabel !== 0.6) {
+                        const z = Math.min(caps.zoom.max, Math.max(caps.zoom.min, targetZoomLabel));
+                        videoTrack.applyConstraints({ advanced: [{ zoom: z }] }).catch(() => {});
+                    } else if (hasHardwareWideZoom && targetZoomLabel === 0.6) {
+                        const z = Math.max(caps.zoom.min, 0.6);
+                        videoTrack.applyConstraints({ advanced: [{ zoom: z }] }).catch(() => {});
+                    }
+
+                    const canShowWide06 = hasHardwareWideZoom || !!ultraWideCameraId;
+                    const canShowZoomBar = canShowWide06 || (caps.zoom && caps.zoom.max > 1.1);
+                    zoomControls.classList.toggle('hidden', !canShowZoomBar);
+                    wide06Btn.classList.toggle('hidden', !canShowWide06);
+
+                    // Hide 1.5x / 2x if camera zoom doesn't support > 1.1x (except when main lens might support it)
+                    document.querySelectorAll('.zoom-pill').forEach(btn => {
+                        const val = parseFloat(btn.dataset.zoom);
+                        if (val > 1) {
+                            const supported = (caps.zoom && caps.zoom.max >= val) || (isWideLensActive && !!mainCameraId);
+                            btn.classList.toggle('hidden', !supported);
+                        }
+                    });
+
+                    updateZoomPillsUI(activeZoomLabel);
 
                     const onReady = () => {
                         isStreaming = true;
@@ -1537,7 +1596,10 @@
             switchLensBtn.addEventListener('click', () => {
                 if (rearCameras.length < 2) return;
                 activeRearIndex = (activeRearIndex + 1) % rearCameras.length;
-                startScanner(rearCameras[activeRearIndex].deviceId);
+                const nextId = rearCameras[activeRearIndex].deviceId;
+                const isNextWide = nextId === ultraWideCameraId;
+                activeZoomLabel = isNextWide ? 0.6 : 1;
+                startScanner(nextId, activeZoomLabel);
             });
 
             hdModeBtn.addEventListener('click', () => {
@@ -1554,21 +1616,53 @@
 
             document.querySelectorAll('.zoom-pill').forEach(btn => {
                 btn.addEventListener('click', async () => {
+                    const val = parseFloat(btn.dataset.zoom);
                     const caps = videoTrack?.getCapabilities?.();
-                    if (!caps?.zoom) return;
-                    const z = Math.min(caps.zoom.max, Math.max(caps.zoom.min, parseFloat(btn.dataset.zoom)));
-                    try {
-                        await videoTrack.applyConstraints({ advanced: [{ zoom: z }] });
-                        updateZoomPillsUI(parseFloat(btn.dataset.zoom));
-                    } catch {}
+
+                    // Switching to 0.6x Wide
+                    if (val === 0.6) {
+                        if (hasHardwareWideZoom && caps?.zoom) {
+                            const z = Math.max(caps.zoom.min, 0.6);
+                            await videoTrack.applyConstraints({ advanced: [{ zoom: z }] }).catch(() => {});
+                            activeZoomLabel = 0.6;
+                            updateZoomPillsUI(0.6);
+                        } else if (ultraWideCameraId) {
+                            activeZoomLabel = 0.6;
+                            if (!isWideLensActive) {
+                                await startScanner(ultraWideCameraId, 0.6);
+                            } else {
+                                if (caps?.zoom) await videoTrack.applyConstraints({ advanced: [{ zoom: Math.max(caps.zoom.min, 1) }] }).catch(() => {});
+                                updateZoomPillsUI(0.6);
+                            }
+                        }
+                        return;
+                    }
+
+                    // Switching to 1x / 1.5x / 2x from separate 0.6x lens -> restart onto Main lens
+                    if (isWideLensActive && mainCameraId && !hasHardwareWideZoom) {
+                        activeZoomLabel = val;
+                        await startScanner(mainCameraId, val);
+                        return;
+                    }
+
+                    // Standard zoom on current lens
+                    activeZoomLabel = val;
+                    if (caps?.zoom) {
+                        const z = Math.min(caps.zoom.max, Math.max(caps.zoom.min, val));
+                        await videoTrack.applyConstraints({ advanced: [{ zoom: z }] }).catch(() => {});
+                    }
+                    updateZoomPillsUI(val);
                 });
             });
 
             function updateZoomPillsUI(val) {
+                const canWide = hasHardwareWideZoom || !!ultraWideCameraId;
                 document.querySelectorAll('.zoom-pill').forEach(btn => {
-                    btn.className = parseFloat(btn.dataset.zoom) === val
+                    const isHidden = btn.classList.contains('hidden') || (btn.id === 'wide06Btn' && !canWide);
+                    const active = parseFloat(btn.dataset.zoom) === val;
+                    btn.className = (isHidden ? 'hidden ' : '') + (active
                         ? 'zoom-pill px-2.5 py-1 rounded-full text-[11px] font-bold text-slate-950 bg-white transition-all'
-                        : 'zoom-pill px-2.5 py-1 rounded-full text-[11px] font-bold text-slate-200 transition-all';
+                        : 'zoom-pill px-2.5 py-1 rounded-full text-[11px] font-bold text-slate-200 transition-all');
                 });
             }
 
@@ -2503,6 +2597,9 @@
                 savedAutoCorners = null;
                 importQueue = [];
                 importTotal = 0;
+                activeZoomLabel = 0.6;
+                autoPickedDefaultWide = false;
+                isWideLensActive = false;
                 filenameInput.value = 'Scanned_Document';
                 downloadBtnText.textContent = 'Save to PDF';
                 downloadPdfBtn.disabled = false;
