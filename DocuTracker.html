@@ -2978,13 +2978,24 @@
             errBox.classList.add('hidden');
 
             try {
-                const constraints = {
-                    audio: false,
-                    video: deviceId
-                        ? { deviceId: { exact: deviceId }, width: { ideal: 3840 }, height: { ideal: 2160 } }
-                        : { facingMode: { ideal: 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 } }
-                };
-                const stream = await navigator.mediaDevices.getUserMedia(constraints);
+                const baseVideo = deviceId
+                    ? { deviceId: { exact: deviceId }, width: { ideal: 3840 }, height: { ideal: 2160 } }
+                    : { facingMode: { ideal: 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 } };
+
+                let stream;
+                try {
+                    // Request zoom permission so external USB/document cameras unlock UVC zoom control
+                    stream = await navigator.mediaDevices.getUserMedia({
+                        audio: false,
+                        video: { ...baseVideo, zoom: true }
+                    });
+                } catch (zoomPermErr) {
+                    // Fallback if browser/camera does not support zoom permission
+                    stream = await navigator.mediaDevices.getUserMedia({
+                        audio: false,
+                        video: baseVideo
+                    });
+                }
                 scannerState.stream = stream;
 
                 const video = document.getElementById('scanner-video');
@@ -3007,6 +3018,16 @@
 
                 const track = stream.getVideoTracks()[0];
                 const caps = track?.getCapabilities ? track.getCapabilities() : {};
+
+                // Auto Max Zoom-Out: force camera to its minimum possible zoom
+                if (caps.zoom && typeof caps.zoom.min === 'number') {
+                    try {
+                        await track.applyConstraints({ advanced: [{ zoom: caps.zoom.min }] });
+                    } catch (zoomErr) {
+                        console.warn('Auto max zoom-out failed:', zoomErr);
+                    }
+                }
+
                 const torchBtn = document.getElementById('btn-scanner-torch');
                 scannerState.torchOn = false;
                 if (caps.torch) torchBtn.classList.remove('hidden');
