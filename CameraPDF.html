@@ -3,2067 +3,1510 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>DocScanner Pro</title>
-    <!-- Tailwind CSS -->
+    <title>CameraPDF — HD Document Scanner</title>
+
+    <!-- Tailwind CSS & FontAwesome -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- jsPDF -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- jsPDF for Multi-Page HD PDF Generation -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-    <!-- OpenCV.js -->
-    <script async src="https://docs.opencv.org/4.8.0/opencv.js"></script>
+
     <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-
-        @keyframes pulse-glow {
-            0%, 100% { opacity: 0.55; transform: scale(1); }
-            50% { opacity: 0.85; transform: scale(1.06); }
-        }
-        .animate-pulse-glow { animation: pulse-glow 6s ease-in-out infinite; }
-
-        @keyframes shutter-flash {
-            0% { opacity: 0.85; }
-            100% { opacity: 0; }
-        }
-        .animate-shutter-flash { animation: shutter-flash 220ms ease-out forwards; }
-
-        @keyframes focus-pop {
-            0% { opacity: 1; transform: translate(-50%, -50%) scale(1.35); }
-            40% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-            100% { opacity: 0; transform: translate(-50%, -50%) scale(0.95); }
-        }
-        .animate-focus-pop { animation: focus-pop 900ms ease-out forwards; }
-
-        .progress-ring-circle {
-            transition: stroke-dashoffset 60ms linear;
-            transform: rotate(-90deg);
-            transform-origin: 50% 50%;
-        }
     </style>
 </head>
-<body class="bg-slate-950 text-slate-900 font-sans antialiased fixed inset-0 overflow-hidden select-none">
+<body class="bg-slate-950 text-white fixed inset-0 overflow-hidden select-none flex flex-col">
 
-    <!-- Native Camera Fallback Input (iOS Safari safe) -->
-    <input type="file" id="fallbackCameraInput" accept="image/*" capture="environment" class="w-0 h-0 absolute opacity-0 -z-50 pointer-events-none" tabindex="-1">
-    <!-- Gallery Multi-Import Input -->
-    <input type="file" id="galleryInput" accept="image/*" multiple class="w-0 h-0 absolute opacity-0 -z-50 pointer-events-none" tabindex="-1">
+    <!-- Hidden File Inputs (Gallery Multi-Import & Native Camera Fallback) -->
+    <input type="file" id="gallery-import-input" accept="image/*" multiple class="hidden" onchange="handleGalleryImport(event)">
+    <input type="file" id="native-camera-input" accept="image/*" capture="environment" class="hidden" onchange="handleGalleryImport(event)">
 
-    <!-- ========================================== -->
-    <!-- 1. VIBRANT MODERN START SCREEN             -->
-    <!-- ========================================== -->
-    <div id="startScreen" class="absolute inset-0 flex flex-col items-center justify-center z-50 bg-slate-950 text-white px-6 overflow-hidden">
-        <div class="absolute -top-24 -left-24 w-80 h-80 bg-indigo-600/30 rounded-full blur-3xl pointer-events-none animate-pulse-glow"></div>
-        <div class="absolute -bottom-24 -right-24 w-80 h-80 bg-cyan-500/25 rounded-full blur-3xl pointer-events-none animate-pulse-glow" style="animation-delay: 3s;"></div>
+    <!-- TOAST NOTIFICATIONS -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-[9999] flex flex-col gap-2 pointer-events-none"></div>
 
-        <!-- Loading AI Engine State -->
-        <div id="loadingSpinner" class="relative z-10 flex flex-col items-center max-w-xs text-center">
-            <div class="relative w-20 h-20 mb-6 flex items-center justify-center">
-                <div class="absolute inset-0 rounded-3xl bg-gradient-to-tr from-indigo-500 via-violet-500 to-cyan-400 opacity-25 blur-lg animate-pulse"></div>
-                <div class="relative w-20 h-20 rounded-3xl bg-white/10 backdrop-blur-xl border border-white/15 flex items-center justify-center shadow-2xl">
-                    <svg class="animate-spin h-9 w-9 text-cyan-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                    </svg>
-                </div>
+    <!-- VIBRANT SCANNER HEADER -->
+    <header class="px-3 md:px-5 py-2.5 bg-gradient-to-r from-indigo-700 via-violet-700 to-fuchsia-700 flex items-center justify-between gap-2 shrink-0 shadow-md z-30">
+        <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-8 h-8 md:w-9 md:h-9 rounded-lg bg-white/20 flex items-center justify-center text-white shrink-0 border border-white/20">
+                <i class="fa-solid fa-expand"></i>
             </div>
-            <h2 class="text-xl font-bold tracking-tight mb-1.5">Preparing Vision AI</h2>
-            <p id="loadingText" class="text-slate-400 text-sm leading-relaxed">Loading edge-detection &amp; clarity engine (~8MB)…</p>
-        </div>
-
-        <!-- Ready Start UI -->
-        <div id="startUi" class="relative z-10 hidden flex-col items-center w-full max-w-sm">
-            <div class="relative mb-7">
-                <div class="absolute inset-0 bg-gradient-to-tr from-indigo-500 via-violet-500 to-cyan-400 rounded-[2rem] blur-xl opacity-50"></div>
-                <div class="relative w-24 h-24 bg-gradient-to-tr from-indigo-600 via-violet-600 to-cyan-500 rounded-[2rem] flex items-center justify-center shadow-2xl border border-white/20">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><rect width="10" height="14" x="7" y="5" rx="2"/><path d="M10 9h4"/><path d="M10 13h4"/></svg>
-                </div>
-            </div>
-
-            <h1 class="text-4xl font-extrabold tracking-tight bg-gradient-to-r from-white via-slate-100 to-cyan-200 bg-clip-text text-transparent mb-2">Scanner Pro</h1>
-            <p id="statusText" class="text-slate-400 text-center text-sm mb-6 leading-relaxed max-w-xs">Zero-lag capture, full-page clarity sharpening, and crisp PDFs.</p>
-
-            <div class="flex flex-wrap justify-center gap-2 mb-9">
-                <span class="px-3 py-1 rounded-full text-xs font-semibold bg-white/10 border border-white/10 text-cyan-300">⚡ Instant Capture</span>
-                <span class="px-3 py-1 rounded-full text-xs font-semibold bg-white/10 border border-white/10 text-violet-300">🔍 Full-Page Clarity</span>
-                <span class="px-3 py-1 rounded-full text-xs font-semibold bg-white/10 border border-white/10 text-emerald-300">📄 Multi-Page PDF</span>
-            </div>
-
-            <div class="w-full space-y-3">
-                <button id="startBtn" class="w-full bg-gradient-to-r from-indigo-500 via-violet-500 to-cyan-500 text-white font-bold py-4 rounded-2xl shadow-lg shadow-indigo-500/30 active:scale-[0.98] transition-all text-lg flex items-center justify-center space-x-2.5 border border-white/20">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
-                    <span>New Scan</span>
-                </button>
-
-                <label for="fallbackCameraInput" id="fallbackStartBtn" class="hidden w-full bg-gradient-to-r from-indigo-500 via-violet-500 to-cyan-500 text-white font-bold py-4 rounded-2xl shadow-lg shadow-indigo-500/30 active:scale-[0.98] transition-all text-lg flex items-center justify-center space-x-2.5 cursor-pointer border border-white/20">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
-                    <span>New Scan</span>
-                </label>
-
-                <label for="galleryInput" class="w-full bg-white/10 hover:bg-white/15 backdrop-blur-md text-white font-semibold py-3.5 rounded-2xl border border-white/15 active:scale-[0.98] transition-all text-base flex items-center justify-center space-x-2 cursor-pointer">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
-                    <span>Import Photos</span>
-                </label>
-            </div>
-        </div>
-    </div>
-
-    <!-- ========================================== -->
-    <!-- 2. MAIN STUDIO CONTAINER (CAMERA & EDIT)   -->
-    <!-- ========================================== -->
-    <div id="mainAppContainer" class="hidden absolute inset-0 w-full h-full bg-slate-950 z-40">
-
-        <!-- A. LIVE CAMERA FULL SCREEN -->
-        <div id="cameraView" class="absolute inset-0 hidden">
-            <video id="videoElement" autoplay playsinline webkit-playsinline muted class="absolute inset-0 w-full h-full object-cover z-0"></video>
-
-            <!-- 60fps Interpolated Overlay Canvas -->
-            <canvas id="overlayCanvas" class="absolute inset-0 w-full h-full pointer-events-none z-10"></canvas>
-
-            <!-- Tap-to-Focus Reticle -->
-            <div id="focusReticle" class="hidden absolute w-16 h-16 rounded-2xl border-2 border-cyan-300 shadow-[0_0_15px_rgba(34,211,238,0.7)] pointer-events-none z-20 flex items-center justify-center">
-                <div class="w-1.5 h-1.5 rounded-full bg-cyan-300"></div>
-            </div>
-
-            <!-- Shutter Flash Effect -->
-            <div id="shutterFlash" class="hidden absolute inset-0 bg-white pointer-events-none z-40"></div>
-
-            <!-- Top Gradient & HUD -->
-            <div class="absolute top-0 left-0 w-full h-36 bg-gradient-to-b from-black/80 via-black/35 to-transparent pointer-events-none z-20"></div>
-            <div class="absolute top-0 left-0 w-full px-4 pt-9 flex justify-between items-center z-30 gap-2">
-                <button id="cancelCameraBtn" class="text-white bg-white/15 backdrop-blur-xl border border-white/15 px-3.5 py-2 rounded-full font-semibold text-xs active:scale-95 transition-all shrink-0">
-                    Cancel
-                </button>
-
-                <!-- Dynamic Status Pill -->
-                <div id="liveStatusPill" class="px-3 py-1.5 rounded-full bg-black/50 backdrop-blur-xl border border-white/15 text-[11px] font-semibold text-slate-200 flex items-center space-x-1.5 truncate">
-                    <span id="liveStatusDot" class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
-                    <span id="liveStatusText" class="truncate">Hold flat · Tap to focus</span>
-                </div>
-
-                <div class="flex items-center space-x-1.5 shrink-0">
-                    <!-- HD Still Photo Toggle (Full-Sensor Focus) -->
-                    <button id="hdModeBtn" class="hidden px-2.5 py-2 rounded-full bg-white/15 backdrop-blur-xl border border-white/15 text-white text-[11px] font-bold active:scale-90 transition-all" title="Full-Sensor HD Still Capture">
-                        HD
-                    </button>
-                    <!-- Rear Lens Switcher (Deep-Focus Wide / Main) -->
-                    <button id="switchLensBtn" class="hidden px-2.5 py-2 rounded-full bg-white/15 backdrop-blur-xl border border-white/15 text-white text-[11px] font-bold active:scale-90 transition-all" title="Switch Rear Camera Lens">
-                        Lens
-                    </button>
-                    <!-- Torch Button -->
-                    <button id="torchBtn" class="hidden w-9 h-9 rounded-full bg-white/15 backdrop-blur-xl border border-white/15 text-white flex items-center justify-center active:scale-90 transition-all" title="Toggle Flash">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-                    </button>
-                    <!-- Pages Counter Badge -->
-                    <button id="cameraPageBadge" class="hidden text-white bg-gradient-to-r from-indigo-500 to-cyan-500 px-3 py-2 rounded-full text-xs font-bold shadow-lg shadow-indigo-500/30 flex items-center space-x-1 active:scale-95 transition-transform">
-                        <span id="pageBadgeCount">1</span>
-                        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
-                    </button>
-                </div>
-            </div>
-
-            <!-- Zoom Pills (Shown when hardware zoom is supported) -->
-            <div id="zoomControls" class="hidden absolute bottom-36 left-1/2 -translate-x-1/2 z-30 flex items-center space-x-1.5 bg-black/50 backdrop-blur-xl border border-white/15 px-2 py-1 rounded-full">
-                <button data-zoom="1" class="zoom-pill px-2.5 py-1 rounded-full text-[11px] font-bold text-slate-950 bg-white">1×</button>
-                <button data-zoom="1.5" class="zoom-pill px-2.5 py-1 rounded-full text-[11px] font-bold text-slate-200">1.5×</button>
-                <button data-zoom="2" class="zoom-pill px-2.5 py-1 rounded-full text-[11px] font-bold text-slate-200">2×</button>
-            </div>
-
-            <!-- Bottom Gradient & Camera Controls -->
-            <div class="absolute bottom-0 left-0 w-full h-52 bg-gradient-to-t from-black/90 via-black/45 to-transparent pointer-events-none z-20"></div>
-            <div id="cameraControls" class="absolute bottom-8 left-0 w-full px-8 flex justify-between items-center z-30 hidden">
-                <label for="galleryInput" class="w-14 h-14 rounded-2xl bg-white/15 backdrop-blur-xl border border-white/20 text-white flex flex-col items-center justify-center cursor-pointer active:scale-90 transition-transform" title="Import Photos">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
-                </label>
-
-                <div class="relative w-24 h-24 flex items-center justify-center">
-                    <svg id="autoProgressRing" class="absolute inset-0 w-24 h-24 pointer-events-none opacity-0 transition-opacity" viewBox="0 0 96 96">
-                        <circle cx="48" cy="48" r="44" stroke="rgba(255,255,255,0.2)" stroke-width="4" fill="none"></circle>
-                        <circle id="autoProgressCircle" class="progress-ring-circle" cx="48" cy="48" r="44" stroke="#22d3ee" stroke-width="4.5" stroke-linecap="round" fill="none" stroke-dasharray="276.46" stroke-dashoffset="276.46"></circle>
-                    </svg>
-                    <button id="captureBtn" class="w-20 h-20 rounded-full border-[4px] border-white/80 flex items-center justify-center active:scale-90 transition-transform focus:outline-none shadow-2xl">
-                        <div class="w-[62px] h-[62px] bg-white rounded-full pointer-events-none shadow-inner"></div>
-                    </button>
-                </div>
-
-                <button id="autoScanToggleBtn" class="w-14 h-14 rounded-2xl bg-white/15 backdrop-blur-xl border border-white/20 text-white flex flex-col items-center justify-center active:scale-90 transition-all">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>
-                    <span id="autoScanLabel" class="text-[10px] font-bold tracking-wide mt-0.5">AUTO</span>
-                </button>
+            <div class="min-w-0">
+                <h1 class="text-sm md:text-base font-extrabold tracking-tight text-white leading-tight truncate">CameraPDF — HD Document Scanner</h1>
+                <p class="text-[11px] text-indigo-100 truncate hidden sm:block">Place white bond paper on dark/black surface • Captures in Original Colors</p>
             </div>
         </div>
 
-        <!-- B. CROP & REVIEW VIEW -->
-        <div id="previewView" class="absolute inset-0 hidden flex flex-col bg-slate-950">
-
-            <!-- Top Action Bar (Crop Mode) -->
-            <div id="cropTopBar" class="hidden w-full px-5 pt-10 pb-2 flex justify-between items-center z-30 shrink-0">
-                <button id="retakeCropBtn" class="text-white bg-white/10 backdrop-blur-xl border border-white/15 px-4 py-2 rounded-full font-semibold text-sm active:scale-95 transition-all">Retake</button>
-                <label for="fallbackCameraInput" id="fallbackRetakeCropBtn" class="hidden text-white bg-white/10 backdrop-blur-xl border border-white/15 px-4 py-2 rounded-full font-semibold text-sm active:scale-95 transition-all cursor-pointer">Retake</label>
-
-                <div id="importQueueBadge" class="hidden px-3 py-1 rounded-full bg-indigo-500/25 border border-indigo-400/30 text-indigo-200 text-xs font-bold"></div>
-
-                <div class="flex items-center space-x-2">
-                    <button id="fullFrameToggleBtn" class="text-slate-200 bg-white/10 backdrop-blur-xl border border-white/15 px-3 py-2 rounded-full text-xs font-semibold active:scale-95 transition-all">Full Frame</button>
-                    <button id="rotateCropBtn" class="w-10 h-10 rounded-full bg-white/10 backdrop-blur-xl border border-white/15 text-white flex items-center justify-center active:scale-90 transition-all" title="Rotate 90°">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
-                    </button>
-                </div>
-            </div>
-
-            <!-- Top Action Bar (Review Mode) -->
-            <div id="reviewTopBar" class="hidden w-full px-5 pt-10 pb-2 flex justify-between items-center z-30 shrink-0">
-                <button id="backToCropBtn" class="text-white bg-white/10 backdrop-blur-xl border border-white/15 px-3.5 py-2 rounded-full font-semibold text-xs flex items-center space-x-1.5 active:scale-95 transition-all">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg>
-                    <span>Adjust Crop</span>
-                </button>
-
-                <div class="flex items-center space-x-2">
-                    <!-- Whole-Image Anti-Blur Clarity Toggle -->
-                    <button id="clarityToggleBtn" class="px-3 py-2 rounded-full text-xs font-bold border transition-all active:scale-95 flex items-center space-x-1">
-                        <span>🔍 Clarity: ON</span>
-                    </button>
-                    <button id="rotateReviewBtn" class="w-10 h-10 rounded-full bg-white/10 backdrop-blur-xl border border-white/15 text-white flex items-center justify-center active:scale-90 transition-all" title="Rotate 90°">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
-                    </button>
-                    <button id="discardPageBtn" class="w-10 h-10 rounded-full bg-red-500/20 border border-red-400/30 text-red-400 flex items-center justify-center active:scale-90 transition-all" title="Discard Page">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
-                    </button>
-                </div>
-            </div>
-
-            <!-- Image / Crop Canvas Workspace -->
-            <div class="flex-1 relative w-full overflow-hidden flex items-center justify-center p-3">
-                <canvas id="cropPreviewCanvas" class="max-w-full max-h-full object-contain hidden touch-none cursor-crosshair"></canvas>
-                <img id="previewImage" src="" class="max-w-full max-h-full object-contain hidden rounded-xl shadow-[0_20px_60px_rgba(0,0,0,0.65)] transition-opacity duration-150" />
-                <div id="filterBusyOverlay" class="hidden absolute inset-0 flex items-center justify-center bg-black/30 backdrop-blur-[2px] z-20">
-                    <div class="px-4 py-2.5 rounded-2xl bg-slate-900/90 border border-white/15 text-white text-xs font-semibold flex items-center space-x-2 shadow-xl">
-                        <svg class="animate-spin h-4 w-4 text-cyan-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
-                        </svg>
-                        <span>Sharpening &amp; Enhancing…</span>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Bottom Sheet -->
-            <div class="w-full bg-slate-900/95 backdrop-blur-2xl border-t border-white/10 rounded-t-[2rem] px-5 pt-3 pb-8 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] shrink-0 z-20">
-                <div class="w-10 h-1 bg-white/20 rounded-full mx-auto mb-4"></div>
-
-                <!-- Crop Actions -->
-                <div id="cropControls" class="hidden flex-col space-y-3">
-                    <p class="text-center text-xs text-slate-400 font-medium">Drag any corner — magnifier activates automatically</p>
-                    <button id="applyCropBtn" class="w-full bg-gradient-to-r from-indigo-500 via-violet-500 to-cyan-500 text-white font-bold py-4 rounded-2xl active:scale-[0.98] transition-all shadow-lg shadow-indigo-500/25 flex items-center justify-center space-x-2 border border-white/20">
-                        <span>Crop &amp; Sharpen</span>
-                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
-                    </button>
-                </div>
-
-                <!-- Review Actions & Filters -->
-                <div id="reviewControls" class="hidden flex-col space-y-4">
-                    <div id="filterStrip" class="flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
-                        <button data-filter="original" class="filter-pill flex-1 py-2 px-3 rounded-xl text-xs font-bold whitespace-nowrap transition-all border">Original</button>
-                        <button data-filter="magic" class="filter-pill flex-1 py-2 px-3 rounded-xl text-xs font-bold whitespace-nowrap transition-all border">✨ Magic Color</button>
-                        <button data-filter="bw" class="filter-pill flex-1 py-2 px-3 rounded-xl text-xs font-bold whitespace-nowrap transition-all border">B&amp;W Crisp</button>
-                        <button data-filter="gray" class="filter-pill flex-1 py-2 px-3 rounded-xl text-xs font-bold whitespace-nowrap transition-all border">Grayscale</button>
-                    </div>
-
-                    <div class="w-full flex space-x-3">
-                        <button id="addPageBtn" class="flex-1 bg-white/10 hover:bg-white/15 border border-white/15 text-white font-semibold py-3.5 rounded-2xl active:scale-95 transition-all flex items-center justify-center space-x-1.5 text-sm">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
-                            <span>Add Scan</span>
-                        </button>
-                        <label for="fallbackCameraInput" id="fallbackAddPageBtn" class="hidden flex-1 bg-white/10 border border-white/15 text-white font-semibold py-3.5 rounded-2xl active:scale-95 transition-all cursor-pointer flex items-center justify-center space-x-1.5 text-sm">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
-                            <span>Add Scan</span>
-                        </label>
-
-                        <button id="finishSaveBtn" class="flex-[1.7] bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-bold py-3.5 rounded-2xl active:scale-[0.98] transition-all shadow-lg shadow-emerald-500/25 flex items-center justify-center space-x-2 border border-white/20">
-                            <span id="finishSaveBtnLabel">Done</span>
-                            <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5l10 -10"/></svg>
-                        </button>
-                    </div>
-                </div>
-            </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" id="btn-scanner-quality" onclick="toggleScannerQuality()" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-white/15 hover:bg-white/25 border border-white/25 text-white transition flex items-center gap-1" title="Toggle Scan Resolution">
+                <i class="fa-solid fa-wand-magic-sparkles text-amber-300"></i>
+                <span id="scanner-quality-label">HD (Fast)</span>
+            </button>
+            <button type="button" onclick="document.getElementById('gallery-import-input').click()" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-white/15 hover:bg-white/25 border border-white/25 text-white transition flex items-center gap-1.5" title="Import Photos from Device">
+                <i class="fa-regular fa-images text-sky-200"></i>
+                <span class="hidden sm:inline">Import</span>
+            </button>
         </div>
-    </div>
+    </header>
 
-    <!-- ========================================== -->
-    <!-- 3. SAVE & PDF STUDIO SCREEN                -->
-    <!-- ========================================== -->
-    <div id="saveScreen" class="absolute inset-0 bg-slate-50 z-50 hidden flex-col">
-        <div class="px-6 pt-11 pb-4 bg-white/90 backdrop-blur-xl border-b border-slate-200/80 shrink-0 flex justify-between items-end sticky top-0 z-10">
-            <div>
-                <h2 class="text-2xl font-extrabold text-slate-900 tracking-tight">Save Document</h2>
-                <p id="pageCountText" class="text-slate-500 font-medium text-xs mt-0.5">1 Page Ready</p>
-            </div>
-            <button id="discardAllBtn" class="text-red-500 font-semibold text-sm py-1.5 px-3 rounded-xl hover:bg-red-50 active:bg-red-100 transition-colors">Discard All</button>
-        </div>
+    <!-- FIXED SPLIT WORKSPACE: LEFT VERTICAL PAGES SIDEBAR (BOTTOM ON MOBILE) + RIGHT SCANNER VIEW -->
+    <main class="flex-1 flex flex-col-reverse md:flex-row min-h-0 overflow-hidden">
 
-        <div class="flex-1 overflow-y-auto w-full pb-6">
-            <div class="w-full pt-6 pb-2">
-                <div class="px-6 flex justify-between items-center mb-2">
-                    <span class="text-xs font-bold tracking-wider text-slate-400 uppercase">Pages (Reorder or Remove)</span>
+        <!-- PAGES SIDEBAR (Left on Tablet/Desktop, Bottom on Mobile) -->
+        <aside id="scanner-pages-sidebar" class="w-full md:w-64 shrink-0 bg-slate-900 border-t md:border-t-0 md:border-r border-indigo-500/30 flex flex-col max-h-[38vh] md:max-h-none md:h-full overflow-hidden">
+            <div class="px-3 py-2 border-b border-slate-800 flex items-center justify-between gap-2 shrink-0">
+                <span class="text-xs font-bold text-indigo-200 flex items-center gap-1.5">
+                    <i class="fa-solid fa-images text-fuchsia-400"></i>
+                    Pages (<span id="strip-page-count">0</span>)
+                </span>
+                <div class="flex items-center gap-1.5">
+                    <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 border border-slate-700">Original</span>
+                    <button type="button" id="btn-clear-all" onclick="clearAllPages()" class="hidden px-2 py-0.5 rounded text-[10px] font-bold bg-rose-600/20 hover:bg-rose-600/40 text-rose-300 border border-rose-500/30 transition" title="Clear All Pages">
+                        Clear
+                    </button>
                 </div>
-                <div id="thumbnailsContainer" class="flex overflow-x-auto space-x-3.5 px-6 py-2 snap-x no-scrollbar min-h-[13.5rem] items-center"></div>
             </div>
 
-            <div class="px-6 mt-3 space-y-5">
-                <div>
-                    <label class="block text-xs font-bold tracking-wider text-slate-400 uppercase mb-2 ml-1">Document Name</label>
-                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-1 flex items-center focus-within:ring-2 focus-within:ring-indigo-500 focus-within:border-transparent transition-all">
-                        <div class="p-3 text-indigo-500">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>
+            <!-- Scrollable Thumbnails (Horizontal on Mobile, Vertical on Desktop) -->
+            <div id="scanner-pages-strip" class="flex-1 overflow-x-auto md:overflow-x-hidden md:overflow-y-auto p-2.5 flex flex-row md:flex-col gap-2.5 no-scrollbar"></div>
+
+            <!-- PDF Name + Download & Share Actions -->
+            <div class="p-2.5 border-t border-slate-800 bg-slate-950/70 flex flex-col gap-2 shrink-0">
+                <div class="flex items-center bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 focus-within:border-indigo-400 transition">
+                    <i class="fa-regular fa-file-pdf text-rose-400 text-xs mr-1.5"></i>
+                    <input type="text" id="pdf-filename-input" class="w-full bg-transparent text-xs font-semibold text-white outline-none placeholder-slate-500" placeholder="Document name">
+                    <span class="text-[11px] font-semibold text-slate-400 ml-1">.pdf</span>
+                </div>
+
+                <div class="flex gap-1.5">
+                    <button type="button" id="btn-sidebar-share" onclick="shareCurrentScannedPdf()" class="hidden px-3 py-2 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 transition flex items-center justify-center gap-1.5 opacity-50 shrink-0" title="Share PDF">
+                        <i class="fa-solid fa-share-nodes text-sky-400"></i>
+                        <span>Share</span>
+                    </button>
+                    <button type="button" id="btn-sidebar-download" onclick="downloadCurrentScannedPdf()" class="flex-1 px-3 py-2 rounded-lg text-xs font-bold bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 hover:brightness-110 text-white shadow-lg transition flex items-center justify-center gap-1.5 opacity-50">
+                        <i class="fa-solid fa-download"></i>
+                        <span>Download PDF</span>
+                    </button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- RIGHT WORKSPACE: LIVE CAMERA / OPTIONAL PAGE EDIT -->
+        <section class="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden bg-black">
+
+            <!-- STAGE 1: LIVE CAMERA VIEW -->
+            <div id="scanner-live-stage" class="flex-1 flex flex-col min-h-0 relative bg-black">
+                <!-- Top Camera Controls -->
+                <div class="p-2 md:p-2.5 bg-slate-900/95 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 z-10 shrink-0">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        <!-- Auto vs Fixed Toggle -->
+                        <div class="inline-flex rounded-lg bg-slate-800 p-0.5 border border-slate-700">
+                            <button type="button" id="mode-btn-auto" onclick="setScannerDetectMode('auto')" class="px-2.5 py-1 rounded-md text-[11px] font-bold bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow transition">
+                                <i class="fa-solid fa-bullseye mr-1"></i>Auto Edge
+                            </button>
+                            <button type="button" id="mode-btn-fixed" onclick="setScannerDetectMode('fixed')" class="px-2.5 py-1 rounded-md text-[11px] font-bold text-slate-300 hover:text-white transition">
+                                <i class="fa-solid fa-vector-square mr-1"></i>Fixed Frame
+                            </button>
                         </div>
-                        <input type="text" id="filenameInput" value="Scanned_Document" class="w-full bg-transparent border-none text-slate-800 font-semibold text-base px-1 py-3 focus:outline-none">
-                        <div class="pr-3 text-slate-400 font-semibold text-sm">.pdf</div>
+
+                        <!-- Paper Size / Frame Ratio -->
+                        <select id="scanner-paper-size" onchange="onPaperSizeChange()" class="bg-slate-800 border border-slate-700 text-white text-[11px] font-semibold rounded-lg px-2 py-1 outline-none focus:border-indigo-400">
+                            <option value="A4">A4 (210×297mm)</option>
+                            <option value="LETTER">Letter (8.5×11")</option>
+                            <option value="LEGAL">Long / Legal (8.5×13")</option>
+                            <option value="FREE">Adjustable / Auto Ratio</option>
+                        </select>
+                    </div>
+
+                    <div class="flex items-center gap-1.5">
+                        <select id="scanner-camera-select" onchange="startCameraStream(this.value)" class="hidden bg-slate-800 border border-slate-700 text-white text-[11px] font-semibold rounded-lg px-2 py-1 max-w-[170px] outline-none"></select>
+                        <button type="button" id="btn-scanner-torch" onclick="toggleScannerTorch()" class="hidden px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-800 border border-slate-700 text-amber-300 hover:bg-slate-700 transition">
+                            <i class="fa-solid fa-bolt"></i> Flash
+                        </button>
                     </div>
                 </div>
 
-                <div>
-                    <div class="flex justify-between items-center mb-2 ml-1">
-                        <label class="block text-xs font-bold tracking-wider text-slate-400 uppercase">PDF Quality &amp; Size</label>
-                        <span id="pdfEstimateText" class="text-xs font-semibold text-indigo-600"></span>
+                <!-- Live Video + Real-Time Edge Overlay -->
+                <div class="flex-1 relative flex items-center justify-center overflow-hidden bg-black">
+                    <video id="scanner-video" autoplay playsinline webkit-playsinline muted class="w-full h-full object-contain"></video>
+                    <canvas id="scanner-live-overlay" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+                    <div id="scanner-shutter-flash" class="hidden absolute inset-0 bg-white/80 pointer-events-none z-20"></div>
+
+                    <div id="scanner-status-pill" class="absolute top-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full text-[11px] font-bold bg-slate-900/85 border border-white/20 text-emerald-300 backdrop-blur-sm pointer-events-none flex items-center gap-1.5 max-w-[90%]">
+                        <span id="scanner-live-dot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+                        <span id="scanner-live-hint" class="truncate">Looking for paper edges...</span>
                     </div>
-                    <div class="grid grid-cols-3 gap-2 bg-slate-200/70 p-1.5 rounded-2xl">
-                        <button data-quality="high" class="quality-pill py-2.5 rounded-xl text-xs font-bold transition-all">High</button>
-                        <button data-quality="balanced" class="quality-pill py-2.5 rounded-xl text-xs font-bold transition-all">Balanced</button>
-                        <button data-quality="compact" class="quality-pill py-2.5 rounded-xl text-xs font-bold transition-all">Compact</button>
+
+                    <!-- Camera Unavailable / Fallback Overlay -->
+                    <div id="scanner-camera-error" class="hidden absolute inset-0 bg-slate-950/95 flex flex-col items-center justify-center p-6 text-center z-20">
+                        <div class="w-14 h-14 rounded-2xl bg-rose-500/20 text-rose-400 flex items-center justify-center text-2xl mb-3 border border-rose-500/30">
+                            <i class="fa-solid fa-video-slash"></i>
+                        </div>
+                        <p class="text-sm font-bold text-white mb-1">Live Camera Unavailable</p>
+                        <p id="scanner-camera-error-msg" class="text-xs text-slate-400 max-w-sm mb-4"></p>
+                        <div class="flex flex-wrap items-center justify-center gap-2">
+                            <button type="button" onclick="startCameraStream()" class="px-4 py-2 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition">
+                                <i class="fa-solid fa-rotate-right mr-1"></i>Retry Camera
+                            </button>
+                            <button type="button" onclick="document.getElementById('native-camera-input').click()" class="px-4 py-2 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition">
+                                <i class="fa-solid fa-camera mr-1"></i>Native Camera
+                            </button>
+                            <button type="button" onclick="document.getElementById('gallery-import-input').click()" class="px-4 py-2 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+                                <i class="fa-regular fa-images mr-1"></i>Import Photos
+                            </button>
+                        </div>
                     </div>
                 </div>
-            </div>
-        </div>
 
-        <div class="w-full px-6 pt-4 pb-8 bg-white border-t border-slate-200 shadow-[0_-8px_30px_-12px_rgba(0,0,0,0.08)] shrink-0 space-y-3">
-            <div class="flex space-x-3">
-                <button id="addMoreFromSaveBtn" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-3.5 rounded-2xl active:scale-95 transition-all text-sm flex justify-center items-center space-x-1.5">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
-                    <span>Scan Page</span>
-                </button>
-                <label for="fallbackCameraInput" id="fallbackAddMoreFromSaveBtn" class="hidden flex-1 bg-slate-100 text-slate-700 font-bold py-3.5 rounded-2xl active:scale-95 transition-all text-sm text-center cursor-pointer flex justify-center items-center space-x-1.5">
-                    <span>Scan Page</span>
-                </label>
+                <!-- Live Capture Bar -->
+                <div class="px-4 py-2.5 md:py-3 bg-slate-900 border-t border-slate-800 flex items-center justify-center gap-6 shrink-0">
+                    <button type="button" onclick="document.getElementById('gallery-import-input').click()" class="w-11 h-11 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 flex items-center justify-center transition active:scale-95" title="Import Photos">
+                        <i class="fa-regular fa-images text-base"></i>
+                    </button>
 
-                <label for="galleryInput" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-3.5 rounded-2xl active:scale-95 transition-all text-sm flex justify-center items-center space-x-1.5 cursor-pointer">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
-                    <span>Import</span>
-                </label>
+                    <button type="button" onclick="captureCameraFrame()" class="w-16 h-16 rounded-full bg-white p-1 shadow-lg shadow-indigo-500/30 hover:scale-105 active:scale-95 transition flex items-center justify-center" title="Capture Document (Original Colors) [Space]">
+                        <span class="w-full h-full rounded-full bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-600 flex items-center justify-center text-white text-xl border-2 border-white">
+                            <i class="fa-solid fa-camera"></i>
+                        </span>
+                    </button>
+
+                    <button type="button" onclick="document.getElementById('native-camera-input').click()" class="w-11 h-11 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 flex items-center justify-center transition active:scale-95" title="Use Native Device Camera">
+                        <i class="fa-solid fa-mobile-screen-button text-base"></i>
+                    </button>
+                </div>
             </div>
 
-            <div class="flex space-x-3">
-                <button id="sharePdfBtn" class="hidden flex-[0.8] bg-slate-900 text-white font-bold py-4 rounded-2xl active:scale-95 transition-transform text-base flex justify-center items-center space-x-1.5 shadow-md">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
-                    <span>Share</span>
-                </button>
-                <button id="downloadPdfBtn" class="flex-1 bg-gradient-to-r from-indigo-600 via-violet-600 to-cyan-500 text-white font-bold py-4 rounded-2xl shadow-lg shadow-indigo-500/30 active:scale-[0.98] transition-all text-base flex justify-center items-center space-x-2">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                    <span id="downloadBtnText">Save to PDF</span>
-                </button>
-            </div>
-        </div>
-    </div>
+            <!-- STAGE 2: OPTIONAL PAGE EDIT (CROP / ROTATE / OPTIONAL ENHANCE) -->
+            <div id="scanner-edit-stage" class="hidden flex-1 flex flex-col min-h-0 bg-slate-950">
+                <!-- Edit Toolbar -->
+                <div class="p-2 bg-slate-900 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 shrink-0">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        <button type="button" onclick="reDetectCapturedEdges()" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 transition">
+                            <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Auto Detect
+                        </button>
+                        <button type="button" onclick="snapCropToFixed()" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/40 transition">
+                            <i class="fa-solid fa-crop-simple mr-1"></i>Fixed Frame
+                        </button>
+                        <button type="button" onclick="snapCropToFull()" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+                            <i class="fa-solid fa-maximize mr-1"></i>Full
+                        </button>
+                        <button type="button" onclick="rotateCapturedImage()" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+                            <i class="fa-solid fa-rotate-right mr-1"></i>Rotate
+                        </button>
+                    </div>
 
-    <!-- ========================================== -->
-    <!-- 4. EXIT WARNING MODAL                      -->
-    <!-- ========================================== -->
-    <div id="exitWarningModal" class="absolute inset-0 bg-black/70 z-[100] hidden flex-col items-center justify-center px-6 backdrop-blur-md">
-        <div class="bg-white rounded-3xl p-6 w-full max-w-sm shadow-2xl flex flex-col">
-            <div class="w-12 h-12 bg-amber-100 text-amber-600 rounded-2xl flex items-center justify-center mb-4 mx-auto">
-                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-            </div>
-            <h3 class="text-xl font-bold text-slate-900 text-center mb-1.5">Unsaved Scans</h3>
-            <p class="text-slate-500 text-sm text-center mb-6 leading-relaxed">Save your scanned pages as a PDF before closing?</p>
-            <div class="flex flex-col space-y-2.5">
-                <button id="exitSaveFirstBtn" class="w-full bg-gradient-to-r from-indigo-600 to-violet-600 text-white font-bold py-3.5 rounded-xl active:scale-95 transition-transform text-base shadow-md shadow-indigo-500/20">Review &amp; Save</button>
-                <button id="exitCloseAppBtn" class="w-full bg-red-50 text-red-600 font-bold py-3.5 rounded-xl active:scale-95 transition-transform text-base">Discard &amp; Close</button>
-                <button id="exitCancelBtn" class="w-full text-slate-400 font-semibold py-2 active:text-slate-600 transition-colors text-sm">Cancel</button>
-            </div>
-        </div>
-    </div>
+                    <!-- Optional Enhance Dropdown -->
+                    <div id="scanner-enhance-wrapper" class="relative">
+                        <button type="button" id="btn-enhance-toggle" onclick="toggleEnhanceMenu()" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 transition flex items-center gap-1.5">
+                            <i class="fa-solid fa-wand-magic-sparkles text-amber-300"></i>
+                            <span id="enhance-btn-label">Enhance (Optional)</span>
+                            <i class="fa-solid fa-chevron-down text-[10px] text-slate-400"></i>
+                        </button>
+                        <div id="scanner-enhance-menu" class="hidden absolute right-0 mt-1.5 w-52 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl p-1.5 z-30 flex flex-col gap-1">
+                            <button type="button" onclick="setEditFilter('original')" data-filter="original" class="scan-filter-btn w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-indigo-600 text-white flex items-center justify-between">
+                                <span>Original (No Enhancement)</span>
+                            </button>
+                            <button type="button" onclick="setEditFilter('auto')" data-filter="auto" class="scan-filter-btn w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-slate-300 hover:bg-slate-800 flex items-center justify-between">
+                                <span>Magic Color</span>
+                            </button>
+                            <button type="button" onclick="setEditFilter('bw')" data-filter="bw" class="scan-filter-btn w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-slate-300 hover:bg-slate-800 flex items-center justify-between">
+                                <span>Crisp B&amp;W</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
 
-    <canvas id="processingCanvas" class="hidden"></canvas>
+                <!-- Interactive Crop / Preview Canvas Area -->
+                <div class="flex-1 relative flex items-center justify-center overflow-hidden bg-slate-950 p-2">
+                    <canvas id="scanner-crop-canvas" class="max-w-full max-h-full touch-none select-none cursor-crosshair"></canvas>
+                    <canvas id="scanner-preview-canvas" class="hidden max-w-full max-h-full object-contain rounded shadow-2xl border border-slate-700"></canvas>
+
+                    <button type="button" id="btn-toggle-preview" onclick="toggleProcessedPreview()" class="absolute top-3 right-3 px-3 py-1.5 rounded-full text-xs font-bold bg-slate-900/90 hover:bg-slate-800 text-amber-300 border border-amber-400/40 shadow-lg backdrop-blur-sm transition">
+                        <i class="fa-solid fa-eye mr-1"></i><span id="preview-toggle-label">Adjust Corners</span>
+                    </button>
+                </div>
+
+                <!-- Edit Action Bar -->
+                <div class="px-3 py-2.5 bg-slate-900 border-t border-slate-800 flex items-center justify-between gap-2 shrink-0">
+                    <button type="button" onclick="goToLiveCamera()" class="px-3 py-2 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+                        <i class="fa-solid fa-camera mr-1"></i>Back to Camera
+                    </button>
+                    <button type="button" onclick="saveEditedPage()" class="px-4 py-2 rounded-lg text-xs font-bold bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-white shadow transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-check-double"></i> Save Page &amp; Back to Camera
+                    </button>
+                </div>
+            </div>
+
+        </section>
+    </main>
 
     <script>
         // ==========================================
-        // STATE & CONFIGURATION
+        // HD CAMERA DOCUMENT SCANNER & PDF BUILDER
+        // (DocuTracker Engine Architecture)
         // ==========================================
-        let isOpenCvLoaded = false;
-        let videoStream = null;
-        let videoTrack = null;
-        let imageCapturer = null;
-        let isStreaming = false;
-        let isFallbackMode = false;
-        let torchOn = false;
-        let hdModeEnabled = false;
-        let rearCameras = [];
-        let activeRearIndex = 0;
-        let currentZoom = 1;
-
-        // Edge Detection & 60fps Interpolation State
-        let targetCorners = null;
-        let smoothCorners = null;
-        let lastDetectTime = 0;
-        const DETECT_INTERVAL_MS = 55;
-        const PROC_MAX_WIDTH = 240;
-
-        // Reusable OpenCV Buffers
-        let procW = 0, procH = 0;
-        let bufRGBA = null, bufGray = null, bufBlur = null, bufMorph = null;
-        let bufEdges = null, bufAdaptive = null, bufKernelClose = null, bufKernelDilate = null;
-        let bufContours = null, bufHierarchy = null;
-
-        // Auto-Capture State
-        let autoScanEnabled = false;
-        let autoAnchorCorners = null;
-        let autoStableStart = 0;
-        let autoCooldownUntil = 0;
-        const AUTO_HOLD_MS = 1050;
-
-        // Crop / Review / Multi-Page State
-        let fullUncroppedCanvas = null;
-        let editableCorners = null;
-        let savedAutoCorners = null;
-        let isFullFrameMode = false;
-        let activeHandleIndex = -1;
-
-        let capturedPages = [];
-        let currentScannedPage = null; // { width, height, masterCanvas, activeFilter, clarity, cache, dataUrl }
-        let importQueue = [];
-        let importTotal = 0;
-        let pdfQuality = 'balanced';
-
-        const QUALITY_PRESETS = {
-            high:     { maxDim: 2400, jpeg: 0.92 },
-            balanced: { maxDim: 1800, jpeg: 0.78 },
-            compact:  { maxDim: 1200, jpeg: 0.58 }
+        const SCANNER_RATIOS = {
+            A4: 210 / 297,
+            LETTER: 8.5 / 11,
+            LEGAL: 8.5 / 13
         };
 
-        // ==========================================
-        // DOM REFERENCES
-        // ==========================================
-        const startScreen = document.getElementById('startScreen');
-        const loadingSpinner = document.getElementById('loadingSpinner');
-        const startUi = document.getElementById('startUi');
-        const statusText = document.getElementById('statusText');
+        const PDF_DIMENSIONS_MM = {
+            A4: { w: 210, h: 297 },
+            LETTER: { w: 215.9, h: 279.4 },
+            LEGAL: { w: 215.9, h: 330.2 }
+        };
 
-        const mainAppContainer = document.getElementById('mainAppContainer');
-        const saveScreen = document.getElementById('saveScreen');
+        const scannerState = {
+            stream: null,
+            torchOn: false,
+            detectMode: 'auto',     // 'auto' | 'fixed'
+            paperSize: 'A4',        // 'A4' | 'LETTER' | 'LEGAL' | 'FREE'
+            quality: 'hd',          // 'hd' (2100px) | 'ultra' (2800px)
+            liveRaf: null,
+            lastLiveDetect: 0,
+            liveQuad: null,
+            rawCanvas: null,
+            cropPoints: null,       // [{x,y}, {x,y}, {x,y}, {x,y}] normalized 0..1
+            draggingIdx: -1,
+            filter: 'original',     // 'original' (default) | 'auto' | 'bw'
+            previewMode: false,
+            editingPageIdx: -1,
+            isCapturing: false,
+            pages: []               // [{ dataUrl, rawCanvas, cropPoints, filter, width, height }]
+        };
 
-        const cameraView = document.getElementById('cameraView');
-        const previewView = document.getElementById('previewView');
-        const videoElement = document.getElementById('videoElement');
-        const overlayCanvas = document.getElementById('overlayCanvas');
-        const processingCanvas = document.getElementById('processingCanvas');
-        const procCtx = processingCanvas.getContext('2d', { willReadFrequently: true });
-        const shutterFlash = document.getElementById('shutterFlash');
-        const focusReticle = document.getElementById('focusReticle');
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
 
-        const liveStatusDot = document.getElementById('liveStatusDot');
-        const liveStatusText = document.getElementById('liveStatusText');
-        const hdModeBtn = document.getElementById('hdModeBtn');
-        const switchLensBtn = document.getElementById('switchLensBtn');
-        const torchBtn = document.getElementById('torchBtn');
-        const zoomControls = document.getElementById('zoomControls');
-        const autoScanToggleBtn = document.getElementById('autoScanToggleBtn');
-        const autoScanLabel = document.getElementById('autoScanLabel');
-        const autoProgressRing = document.getElementById('autoProgressRing');
-        const autoProgressCircle = document.getElementById('autoProgressCircle');
-
-        const fallbackCameraInput = document.getElementById('fallbackCameraInput');
-        const galleryInput = document.getElementById('galleryInput');
-        const startBtn = document.getElementById('startBtn');
-        const fallbackStartBtn = document.getElementById('fallbackStartBtn');
-        const captureBtn = document.getElementById('captureBtn');
-        const cancelCameraBtn = document.getElementById('cancelCameraBtn');
-        const cameraControls = document.getElementById('cameraControls');
-
-        const cropTopBar = document.getElementById('cropTopBar');
-        const reviewTopBar = document.getElementById('reviewTopBar');
-        const cropPreviewCanvas = document.getElementById('cropPreviewCanvas');
-        const previewImage = document.getElementById('previewImage');
-        const filterBusyOverlay = document.getElementById('filterBusyOverlay');
-
-        const cropControls = document.getElementById('cropControls');
-        const reviewControls = document.getElementById('reviewControls');
-        const importQueueBadge = document.getElementById('importQueueBadge');
-
-        const retakeCropBtn = document.getElementById('retakeCropBtn');
-        const fallbackRetakeCropBtn = document.getElementById('fallbackRetakeCropBtn');
-        const fullFrameToggleBtn = document.getElementById('fullFrameToggleBtn');
-        const rotateCropBtn = document.getElementById('rotateCropBtn');
-        const applyCropBtn = document.getElementById('applyCropBtn');
-
-        const backToCropBtn = document.getElementById('backToCropBtn');
-        const clarityToggleBtn = document.getElementById('clarityToggleBtn');
-        const rotateReviewBtn = document.getElementById('rotateReviewBtn');
-        const discardPageBtn = document.getElementById('discardPageBtn');
-        const addPageBtn = document.getElementById('addPageBtn');
-        const fallbackAddPageBtn = document.getElementById('fallbackAddPageBtn');
-        const finishSaveBtn = document.getElementById('finishSaveBtn');
-        const finishSaveBtnLabel = document.getElementById('finishSaveBtnLabel');
-
-        const thumbnailsContainer = document.getElementById('thumbnailsContainer');
-        const filenameInput = document.getElementById('filenameInput');
-        const pdfEstimateText = document.getElementById('pdfEstimateText');
-        const downloadPdfBtn = document.getElementById('downloadPdfBtn');
-        const sharePdfBtn = document.getElementById('sharePdfBtn');
-        const downloadBtnText = document.getElementById('downloadBtnText');
-        const discardAllBtn = document.getElementById('discardAllBtn');
-        const addMoreFromSaveBtn = document.getElementById('addMoreFromSaveBtn');
-        const fallbackAddMoreFromSaveBtn = document.getElementById('fallbackAddMoreFromSaveBtn');
-
-        const cameraPageBadge = document.getElementById('cameraPageBadge');
-        const pageBadgeCount = document.getElementById('pageBadgeCount');
-        const pageCountText = document.getElementById('pageCountText');
-
-        const exitWarningModal = document.getElementById('exitWarningModal');
-        const exitSaveFirstBtn = document.getElementById('exitSaveFirstBtn');
-        const exitCloseAppBtn = document.getElementById('exitCloseAppBtn');
-        const exitCancelBtn = document.getElementById('exitCancelBtn');
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const bgColor = type === 'success'
+                ? 'bg-gradient-to-r from-emerald-600 to-teal-600'
+                : 'bg-gradient-to-r from-rose-600 to-red-600';
+            const icon = type === 'success' ? 'fa-circle-check' : 'fa-circle-exclamation';
+            toast.className = `flex items-center gap-2.5 text-white px-4 py-2.5 rounded-xl shadow-xl transform transition-all duration-300 translate-y-4 opacity-0 text-xs font-semibold ${bgColor}`;
+            toast.innerHTML = `<i class="fa-solid ${icon} text-sm"></i><span>${escapeHtml(message)}</span>`;
+            container.appendChild(toast);
+            requestAnimationFrame(() => toast.classList.remove('translate-y-4', 'opacity-0'));
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-4');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
 
         // ==========================================
         // INITIALIZATION
         // ==========================================
-        window.addEventListener('DOMContentLoaded', () => {
-            const { jsPDF } = window.jspdf;
+        document.addEventListener('DOMContentLoaded', () => {
+            // Default filename with today's date
+            const nameInput = document.getElementById('pdf-filename-input');
+            nameInput.value = `Scan_${new Date().toISOString().slice(0, 10)}`;
 
-            if (navigator.canShare) sharePdfBtn.classList.remove('hidden');
+            // Show Share button if Web Share API supports files
+            if (navigator.canShare) {
+                document.getElementById('btn-sidebar-share').classList.remove('hidden');
+            }
 
+            // Unsaved pages guard
             window.addEventListener('beforeunload', (e) => {
-                if (capturedPages.length > 0 || fullUncroppedCanvas) {
+                if (scannerState.pages.length > 0) {
                     e.preventDefault();
                     e.returnValue = '';
                 }
             });
 
-            history.pushState({ app: 'scanner' }, document.title, window.location.href);
-            window.addEventListener('popstate', () => {
-                if (capturedPages.length > 0 || fullUncroppedCanvas || currentScannedPage) {
-                    history.pushState({ app: 'scanner' }, document.title, window.location.href);
-                    exitWarningModal.classList.remove('hidden');
-                    exitWarningModal.classList.add('flex');
-                }
-            });
-
-            exitSaveFirstBtn.addEventListener('click', () => {
-                exitWarningModal.classList.add('hidden');
-                exitWarningModal.classList.remove('flex');
-                if (fullUncroppedCanvas && editableCorners && !cropControls.classList.contains('hidden')) {
-                    executeWarpAndProceed(fullUncroppedCanvas, editableCorners);
-                } else {
-                    if (currentScannedPage) {
-                        capturedPages.push(currentScannedPage);
-                        currentScannedPage = null;
+            // Keyboard shortcut: Spacebar captures when in live camera stage
+            window.addEventListener('keydown', (e) => {
+                if (e.code === 'Space' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'SELECT') {
+                    const liveVisible = !document.getElementById('scanner-live-stage').classList.contains('hidden');
+                    if (liveVisible && scannerState.stream) {
+                        e.preventDefault();
+                        captureCameraFrame();
                     }
-                    if (capturedPages.length > 0) showSaveScreen();
                 }
             });
 
-            exitCloseAppBtn.addEventListener('click', () => {
-                exitWarningModal.classList.add('hidden');
-                exitWarningModal.classList.remove('flex');
-                resetToStart();
-            });
+            initCropCanvasEvents();
+            updatePagesSidebarUI(false);
+            goToLiveCamera();
+        });
 
-            exitCancelBtn.addEventListener('click', () => {
-                exitWarningModal.classList.add('hidden');
-                exitWarningModal.classList.remove('flex');
-            });
+        // ==========================================
+        // CONTROLS & CAMERA MANAGEMENT
+        // ==========================================
+        function toggleScannerQuality() {
+            scannerState.quality = scannerState.quality === 'hd' ? 'ultra' : 'hd';
+            document.getElementById('scanner-quality-label').textContent =
+                scannerState.quality === 'hd' ? 'HD (Fast)' : 'Ultra HD';
+            showToast(`Scan quality set to ${scannerState.quality === 'hd' ? 'HD (Fast)' : 'Ultra HD'}`, 'success');
+        }
 
-            let cvChecks = 0;
-            function checkOpenCVReady() {
-                if (typeof cv !== 'undefined' && typeof cv.Mat !== 'undefined') {
-                    isOpenCvLoaded = true;
-                    loadingSpinner.classList.add('hidden');
-                    startUi.classList.remove('hidden');
-                    startUi.classList.add('flex');
-                } else if (++cvChecks > 350) {
-                    loadingSpinner.innerHTML = '<p class="text-red-400 font-semibold text-sm text-center">Failed to load Vision AI.<br>Check your connection and refresh.</p>';
-                } else {
-                    setTimeout(checkOpenCVReady, 80);
-                }
+        function setScannerDetectMode(mode) {
+            scannerState.detectMode = mode;
+            const autoBtn = document.getElementById('mode-btn-auto');
+            const fixedBtn = document.getElementById('mode-btn-fixed');
+            if (mode === 'auto') {
+                autoBtn.className = 'px-2.5 py-1 rounded-md text-[11px] font-bold bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow transition';
+                fixedBtn.className = 'px-2.5 py-1 rounded-md text-[11px] font-bold text-slate-300 hover:text-white transition';
+            } else {
+                fixedBtn.className = 'px-2.5 py-1 rounded-md text-[11px] font-bold bg-gradient-to-r from-indigo-500 to-violet-500 text-white shadow transition';
+                autoBtn.className = 'px-2.5 py-1 rounded-md text-[11px] font-bold text-slate-300 hover:text-white transition';
             }
-            checkOpenCVReady();
+        }
 
-            // ==========================================
-            // 1. LIVE CAMERA, LENS, ZOOM & TAP-TO-FOCUS
-            // ==========================================
-            async function enumerateRearLenses() {
-                if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
-                try {
-                    const devices = await navigator.mediaDevices.enumerateDevices();
-                    const cams = devices.filter(d => d.kind === 'videoinput');
-                    const back = cams.filter(d => !/front|user|facetime/i.test(d.label));
-                    rearCameras = back.length >= 2 ? back : (cams.length >= 2 ? cams : []);
-                    if (rearCameras.length >= 2) {
-                        switchLensBtn.classList.remove('hidden');
-                        const activeId = videoTrack?.getSettings?.().deviceId;
-                        const foundIdx = rearCameras.findIndex(c => c.deviceId === activeId);
-                        if (foundIdx !== -1) activeRearIndex = foundIdx;
-                        switchLensBtn.textContent = `Lens ${activeRearIndex + 1}/${rearCameras.length}`;
-                    } else {
-                        switchLensBtn.classList.add('hidden');
-                    }
-                } catch {}
+        function onPaperSizeChange() {
+            scannerState.paperSize = document.getElementById('scanner-paper-size').value;
+        }
+
+        async function goToLiveCamera() {
+            scannerState.editingPageIdx = -1;
+            const menu = document.getElementById('scanner-enhance-menu');
+            if (menu) menu.classList.add('hidden');
+            document.getElementById('scanner-edit-stage').classList.add('hidden');
+            document.getElementById('scanner-edit-stage').classList.remove('flex');
+            document.getElementById('scanner-live-stage').classList.remove('hidden');
+            document.getElementById('scanner-live-stage').classList.add('flex');
+            updatePagesSidebarUI(false);
+            await startCameraStream();
+        }
+
+        async function startCameraStream(deviceId = '') {
+            stopCameraStream();
+            const errBox = document.getElementById('scanner-camera-error');
+            errBox.classList.add('hidden');
+
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                document.getElementById('scanner-camera-error-msg').textContent = 'Live camera requires HTTPS or localhost. Use Native Camera or Import Photos below.';
+                errBox.classList.remove('hidden');
+                return;
             }
 
-            async function startScanner(forcedDeviceId = null) {
-                if (!isOpenCvLoaded) return;
-                stopCamera();
-                importQueue = [];
-                importTotal = 0;
+            try {
+                const baseVideo = deviceId
+                    ? { deviceId: { exact: deviceId }, width: { ideal: 4096 }, height: { ideal: 3072 }, aspectRatio: { ideal: 4 / 3 } }
+                    : { facingMode: { ideal: 'environment' }, width: { ideal: 4096 }, height: { ideal: 3072 }, aspectRatio: { ideal: 4 / 3 } };
 
-                if (capturedPages.length > 0) {
-                    pageBadgeCount.textContent = `${capturedPages.length} ${capturedPages.length === 1 ? 'Page' : 'Pages'}`;
-                    cameraPageBadge.classList.remove('hidden');
-                } else {
-                    cameraPageBadge.classList.add('hidden');
-                }
+                const constraintsCandidates = [
+                    { audio: false, video: { ...baseVideo, zoom: true } },
+                    { audio: false, video: baseVideo },
+                    { audio: false, video: deviceId ? { deviceId: { exact: deviceId } } : { facingMode: 'environment' } },
+                    { audio: false, video: true }
+                ];
 
-                try {
-                    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-                        throw new Error('Camera API unsupported');
-                    }
-
-                    const constraintsList = forcedDeviceId ? [
-                        { video: { deviceId: { exact: forcedDeviceId }, width: { ideal: 3840 }, height: { ideal: 2160 } }, audio: false },
-                        { video: { deviceId: { exact: forcedDeviceId }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false },
-                        { video: { deviceId: { exact: forcedDeviceId } }, audio: false }
-                    ] : [
-                        { video: { facingMode: { ideal: 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 } }, audio: false },
-                        { video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false },
-                        { video: { facingMode: 'environment' }, audio: false },
-                        { video: true, audio: false }
-                    ];
-
-                    let stream = null, lastErr = null;
-                    for (const c of constraintsList) {
-                        try {
-                            stream = await navigator.mediaDevices.getUserMedia(c);
-                            if (stream) break;
-                        } catch (err) {
-                            lastErr = err;
-                        }
-                    }
-                    if (!stream) throw lastErr || new Error('Camera unavailable');
-
-                    videoStream = stream;
-                    videoTrack = stream.getVideoTracks()[0] || null;
-                    videoElement.srcObject = stream;
-                    videoElement.muted = true;
-                    await videoElement.play().catch(() => {});
-
-                    // Setup ImageCapture & Capabilities (Torch, Focus, Zoom)
-                    imageCapturer = (typeof ImageCapture !== 'undefined' && videoTrack) ? new ImageCapture(videoTrack) : null;
-                    hdModeBtn.classList.toggle('hidden', !imageCapturer);
-                    updateHdModeUI();
-
-                    torchOn = false;
-                    torchBtn.classList.add('hidden');
-                    zoomControls.classList.add('hidden');
-                    currentZoom = 1;
-
-                    if (videoTrack && typeof videoTrack.getCapabilities === 'function') {
-                        const caps = videoTrack.getCapabilities();
-                        if (caps.torch) {
-                            torchBtn.classList.remove('hidden');
-                            updateTorchUI();
-                        }
-                        if (caps.focusMode && caps.focusMode.includes('continuous')) {
-                            videoTrack.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
-                        }
-                        if (caps.zoom && caps.zoom.max > 1.1) {
-                            zoomControls.classList.remove('hidden');
-                            updateZoomPillsUI(1);
-                        }
-                    }
-
-                    await enumerateRearLenses();
-
-                    const onMeta = () => {
-                        isStreaming = true;
-                        targetCorners = null;
-                        smoothCorners = null;
-                        autoAnchorCorners = null;
-                        autoStableStart = 0;
-                        autoCooldownUntil = performance.now() + 500;
-
-                        overlayCanvas.width = videoElement.clientWidth || window.innerWidth;
-                        overlayCanvas.height = videoElement.clientHeight || window.innerHeight;
-
-                        startScreen.classList.add('hidden');
-                        saveScreen.classList.add('hidden');
-                        saveScreen.classList.remove('flex');
-                        showView('camera');
-
-                        requestAnimationFrame(renderLiveLoop);
-                    };
-
-                    if (videoElement.readyState >= 1) onMeta();
-                    else videoElement.addEventListener('loadedmetadata', onMeta, { once: true });
-
-                } catch (err) {
-                    console.warn('Live camera unavailable:', err);
-                    enableFallbackUI();
-                    const isWebView = /FBAN|FBAV|Instagram|Line|Snapchat|MicroMessenger|Discord/i.test(navigator.userAgent);
-                    statusText.innerHTML = isWebView
-                        ? `<span class="text-amber-300 font-semibold">Live camera blocked inside this app.</span><br>Open in Safari/Chrome or tap <strong>New Scan</strong> below.`
-                        : `<span class="text-amber-300 font-semibold">Live camera unavailable.</span><br>Tap <strong>New Scan</strong> to capture via native camera or import photos.`;
-                }
-            }
-
-            startBtn.addEventListener('click', () => startScanner());
-            addMoreFromSaveBtn.addEventListener('click', () => startScanner());
-            cameraPageBadge.addEventListener('click', () => {
-                stopCamera();
-                showSaveScreen();
-            });
-
-            switchLensBtn.addEventListener('click', () => {
-                if (rearCameras.length < 2) return;
-                activeRearIndex = (activeRearIndex + 1) % rearCameras.length;
-                startScanner(rearCameras[activeRearIndex].deviceId);
-            });
-
-            hdModeBtn.addEventListener('click', () => {
-                hdModeEnabled = !hdModeEnabled;
-                updateHdModeUI();
-            });
-
-            function updateHdModeUI() {
-                if (hdModeEnabled) {
-                    hdModeBtn.className = 'px-2.5 py-2 rounded-full bg-cyan-400 text-slate-950 text-[11px] font-extrabold active:scale-90 transition-all shadow-md shadow-cyan-400/30';
-                    hdModeBtn.textContent = 'HD ON';
-                } else {
-                    hdModeBtn.className = 'px-2.5 py-2 rounded-full bg-white/15 backdrop-blur-xl border border-white/15 text-white text-[11px] font-bold active:scale-90 transition-all';
-                    hdModeBtn.textContent = 'HD';
-                }
-            }
-
-            // Zoom Controls
-            document.querySelectorAll('.zoom-pill').forEach(btn => {
-                btn.addEventListener('click', async () => {
-                    if (!videoTrack || typeof videoTrack.getCapabilities !== 'function') return;
-                    const caps = videoTrack.getCapabilities();
-                    if (!caps.zoom) return;
-                    const target = Math.min(caps.zoom.max, Math.max(caps.zoom.min, parseFloat(btn.dataset.zoom)));
+                let stream = null;
+                let lastErr = null;
+                for (const c of constraintsCandidates) {
                     try {
-                        await videoTrack.applyConstraints({ advanced: [{ zoom: target }] });
-                        currentZoom = target;
-                        updateZoomPillsUI(parseFloat(btn.dataset.zoom));
-                    } catch {}
-                });
-            });
-
-            function updateZoomPillsUI(activeVal) {
-                document.querySelectorAll('.zoom-pill').forEach(btn => {
-                    const isAct = parseFloat(btn.dataset.zoom) === activeVal;
-                    btn.className = isAct
-                        ? 'zoom-pill px-2.5 py-1 rounded-full text-[11px] font-bold text-slate-950 bg-white transition-all'
-                        : 'zoom-pill px-2.5 py-1 rounded-full text-[11px] font-bold text-slate-200 transition-all';
-                });
-            }
-
-            // Tap-to-Focus on Video Preview
-            cameraView.addEventListener('click', async (e) => {
-                if (!isStreaming || !videoTrack) return;
-                // Ignore clicks on buttons/controls
-                if (e.target.closest('button, label, #zoomControls')) return;
-
-                const rect = videoElement.getBoundingClientRect();
-                const x = e.clientX;
-                const y = e.clientY;
-
-                focusReticle.style.left = `${x}px`;
-                focusReticle.style.top = `${y}px`;
-                focusReticle.classList.remove('hidden', 'animate-focus-pop');
-                void focusReticle.offsetWidth;
-                focusReticle.classList.add('animate-focus-pop');
-
-                const nx = Math.max(0, Math.min(1, (x - rect.left) / rect.width));
-                const ny = Math.max(0, Math.min(1, (y - rect.top) / rect.height));
-
-                if (typeof videoTrack.getCapabilities === 'function') {
-                    const caps = videoTrack.getCapabilities();
-                    const adv = [];
-                    if (caps.pointsOfInterest) adv.push({ pointsOfInterest: [{ x: nx, y: ny }] });
-                    if (caps.focusMode && caps.focusMode.includes('single-shot')) {
-                        adv.push({ focusMode: 'single-shot' });
-                    } else if (caps.focusMode && caps.focusMode.includes('continuous')) {
-                        adv.push({ focusMode: 'continuous' });
-                    }
-                    if (adv.length > 0) {
-                        videoTrack.applyConstraints({ advanced: adv }).catch(() => {});
-                    }
-                }
-            });
-
-            torchBtn.addEventListener('click', async () => {
-                if (!videoTrack) return;
-                torchOn = !torchOn;
-                try {
-                    await videoTrack.applyConstraints({ advanced: [{ torch: torchOn }] });
-                    updateTorchUI();
-                } catch {
-                    torchOn = false;
-                }
-            });
-
-            function updateTorchUI() {
-                torchBtn.className = torchOn
-                    ? 'w-9 h-9 rounded-full bg-amber-400 text-slate-950 flex items-center justify-center active:scale-90 transition-all shadow-lg shadow-amber-400/40'
-                    : 'w-9 h-9 rounded-full bg-white/15 backdrop-blur-xl border border-white/15 text-white flex items-center justify-center active:scale-90 transition-all';
-            }
-
-            autoScanToggleBtn.addEventListener('click', () => {
-                autoScanEnabled = !autoScanEnabled;
-                autoStableStart = 0;
-                autoAnchorCorners = null;
-                updateAutoScanUI();
-            });
-
-            function updateAutoScanUI() {
-                if (autoScanEnabled) {
-                    autoScanToggleBtn.className = 'w-14 h-14 rounded-2xl bg-cyan-500/25 border border-cyan-400 text-cyan-300 flex flex-col items-center justify-center active:scale-90 transition-all shadow-lg shadow-cyan-500/20';
-                    autoScanLabel.textContent = 'AUTO ON';
-                } else {
-                    autoScanToggleBtn.className = 'w-14 h-14 rounded-2xl bg-white/15 backdrop-blur-xl border border-white/20 text-white flex flex-col items-center justify-center active:scale-90 transition-all';
-                    autoScanLabel.textContent = 'AUTO';
-                    autoProgressRing.style.opacity = '0';
-                    autoProgressCircle.style.strokeDashoffset = '276.46';
-                }
-            }
-
-            // ==========================================
-            // 2. REUSABLE OPENCV BUFFERS & FAST EDGE AI
-            // ==========================================
-            function ensureProcBuffers(w, h) {
-                if (procW === w && procH === h && bufRGBA) return;
-                disposeProcBuffers();
-                procW = w;
-                procH = h;
-                processingCanvas.width = w;
-                processingCanvas.height = h;
-                bufRGBA = new cv.Mat(h, w, cv.CV_8UC4);
-                bufGray = new cv.Mat(h, w, cv.CV_8UC1);
-                bufBlur = new cv.Mat(h, w, cv.CV_8UC1);
-                bufMorph = new cv.Mat(h, w, cv.CV_8UC1);
-                bufEdges = new cv.Mat(h, w, cv.CV_8UC1);
-                bufAdaptive = new cv.Mat(h, w, cv.CV_8UC1);
-                bufKernelClose = cv.Mat.ones(9, 9, cv.CV_8U);
-                bufKernelDilate = cv.Mat.ones(3, 3, cv.CV_8U);
-                bufContours = new cv.MatVector();
-                bufHierarchy = new cv.Mat();
-            }
-
-            function disposeProcBuffers() {
-                [bufRGBA, bufGray, bufBlur, bufMorph, bufEdges, bufAdaptive, bufKernelClose, bufKernelDilate, bufContours, bufHierarchy].forEach(m => {
-                    if (m) try { m.delete(); } catch {}
-                });
-                bufRGBA = bufGray = bufBlur = bufMorph = bufEdges = bufAdaptive = bufKernelClose = bufKernelDilate = bufContours = bufHierarchy = null;
-                procW = procH = 0;
-            }
-
-            function findBestQuadFromBinary(binMat, w, h, minAreaRatio = 0.06) {
-                cv.findContours(binMat, bufContours, bufHierarchy, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE);
-                const imgArea = w * h;
-                let bestScore = 0;
-                let bestPts = null;
-
-                const candidates = [];
-                const total = bufContours.size();
-                for (let i = 0; i < total; i++) {
-                    const cnt = bufContours.get(i);
-                    const area = cv.contourArea(cnt);
-                    if (area >= imgArea * minAreaRatio && area <= imgArea * 0.96) {
-                        candidates.push({ area, cnt });
-                    } else {
-                        cnt.delete();
-                    }
-                }
-                candidates.sort((a, b) => b.area - a.area);
-
-                for (let i = 0; i < Math.min(6, candidates.length); i++) {
-                    const cnt = candidates[i].cnt;
-                    const area = candidates[i].area;
-                    const hull = new cv.Mat();
-                    const approx = new cv.Mat();
-                    try {
-                        cv.convexHull(cnt, hull, false, true);
-                        const perim = cv.arcLength(hull, true);
-                        for (let eps = 0.02; eps <= 0.07; eps += 0.025) {
-                            cv.approxPolyDP(hull, approx, eps * perim, true);
-                            if (approx.rows === 4 && cv.isContourConvex(approx)) {
-                                const pts = [];
-                                for (let j = 0; j < 4; j++) {
-                                    pts.push({ x: approx.data32S[j * 2], y: approx.data32S[j * 2 + 1] });
-                                }
-                                const ordered = orderCorners(pts);
-                                const score = scoreQuad(ordered, area, imgArea, w, h);
-                                if (score > bestScore) {
-                                    bestScore = score;
-                                    bestPts = ordered;
-                                }
-                                break;
-                            }
-                        }
-                    } finally {
-                        hull.delete();
-                        approx.delete();
-                    }
-                }
-
-                for (let i = 0; i < candidates.length; i++) candidates[i].cnt.delete();
-                return bestPts;
-            }
-
-            function scoreQuad(pts, area, imgArea, w, h) {
-                let maxCos = 0;
-                const lens = [];
-                for (let j = 0; j < 4; j++) {
-                    const p0 = pts[j];
-                    const p1 = pts[(j + 3) % 4];
-                    const p2 = pts[(j + 1) % 4];
-                    const dx1 = p1.x - p0.x, dy1 = p1.y - p0.y;
-                    const dx2 = p2.x - p0.x, dy2 = p2.y - p0.y;
-                    const cos = Math.abs((dx1 * dx2 + dy1 * dy2) / (Math.hypot(dx1, dy1) * Math.hypot(dx2, dy2) + 1e-8));
-                    if (cos > maxCos) maxCos = cos;
-                    lens.push(Math.hypot(pts[(j + 1) % 4].x - p0.x, pts[(j + 1) % 4].y - p0.y));
-                }
-                if (maxCos > 0.72) return 0;
-                if (Math.min(...lens) < Math.min(w, h) * 0.12) return 0;
-
-                const oppRatio1 = Math.max(lens[0], lens[2]) / (Math.min(lens[0], lens[2]) + 1);
-                const oppRatio2 = Math.max(lens[1], lens[3]) / (Math.min(lens[1], lens[3]) + 1);
-                if (oppRatio1 > 3.5 || oppRatio2 > 3.5) return 0;
-
-                return (area / imgArea) * (1 - maxCos * 0.6);
-            }
-
-            function detectFromImageData(imgData, w, h) {
-                ensureProcBuffers(w, h);
-                bufRGBA.data.set(imgData.data);
-                cv.cvtColor(bufRGBA, bufGray, cv.COLOR_RGBA2GRAY, 0);
-
-                cv.GaussianBlur(bufGray, bufBlur, new cv.Size(5, 5), 0);
-                cv.morphologyEx(bufBlur, bufMorph, cv.MORPH_CLOSE, bufKernelClose);
-                cv.Canny(bufMorph, bufEdges, 35, 110, 3, false);
-                cv.dilate(bufEdges, bufEdges, bufKernelDilate);
-
-                let quad = findBestQuadFromBinary(bufEdges, w, h, 0.07);
-                if (!quad) {
-                    cv.adaptiveThreshold(bufMorph, bufAdaptive, 255, cv.ADAPTIVE_THRESH_GAUSSIAN_C, cv.THRESH_BINARY_INV, 15, 4);
-                    cv.dilate(bufAdaptive, bufAdaptive, bufKernelDilate);
-                    quad = findBestQuadFromBinary(bufAdaptive, w, h, 0.09);
-                }
-                return quad;
-            }
-
-            // ==========================================
-            // 3. 60FPS INTERPOLATED RENDER & AUTO-CAPTURE
-            // ==========================================
-            function renderLiveLoop(now) {
-                if (!isStreaming) return;
-
-                const vW = videoElement.videoWidth;
-                const vH = videoElement.videoHeight;
-
-                if (vW > 0 && vH > 0) {
-                    if (now - lastDetectTime >= DETECT_INTERVAL_MS) {
-                        lastDetectTime = now;
-                        const pW = Math.min(PROC_MAX_WIDTH, vW);
-                        const pH = Math.max(1, Math.round(vH * (pW / vW)));
-                        if (processingCanvas.width !== pW || processingCanvas.height !== pH) {
-                            processingCanvas.width = pW;
-                            processingCanvas.height = pH;
-                        }
-                        procCtx.drawImage(videoElement, 0, 0, pW, pH);
-                        const imgData = procCtx.getImageData(0, 0, pW, pH);
-                        try {
-                            const quad = detectFromImageData(imgData, pW, pH);
-                            if (quad) {
-                                const scaleX = vW / pW;
-                                const scaleY = vH / pH;
-                                targetCorners = quad.map(p => ({ x: p.x * scaleX, y: p.y * scaleY }));
-                            } else {
-                                targetCorners = null;
-                            }
-                        } catch {}
-                    }
-
-                    if (targetCorners) {
-                        if (!smoothCorners) {
-                            smoothCorners = targetCorners.map(p => ({ ...p }));
-                        } else {
-                            const maxJump = Math.max(...targetCorners.map((p, i) => Math.hypot(p.x - smoothCorners[i].x, p.y - smoothCorners[i].y)));
-                            const alpha = maxJump > vW * 0.25 ? 0.6 : 0.28;
-                            for (let i = 0; i < 4; i++) {
-                                smoothCorners[i].x += (targetCorners[i].x - smoothCorners[i].x) * alpha;
-                                smoothCorners[i].y += (targetCorners[i].y - smoothCorners[i].y) * alpha;
-                            }
-                        }
-                    } else {
-                        smoothCorners = null;
-                    }
-
-                    drawLiveOverlay(vW, vH, now);
-                }
-
-                requestAnimationFrame(renderLiveLoop);
-            }
-
-            function drawLiveOverlay(vW, vH, now) {
-                const cW = videoElement.clientWidth;
-                const cH = videoElement.clientHeight;
-                if (cW && cH && (overlayCanvas.width !== cW || overlayCanvas.height !== cH)) {
-                    overlayCanvas.width = cW;
-                    overlayCanvas.height = cH;
-                }
-
-                const ctx = overlayCanvas.getContext('2d');
-                ctx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
-
-                if (!smoothCorners) {
-                    liveStatusDot.className = 'w-2 h-2 rounded-full bg-amber-400 shrink-0';
-                    liveStatusText.textContent = 'Hold flat · Tap to focus';
-                    autoStableStart = 0;
-                    autoAnchorCorners = null;
-                    autoProgressRing.style.opacity = '0';
-                    autoProgressCircle.style.strokeDashoffset = '276.46';
-                    return;
-                }
-
-                const rect = videoElement.getBoundingClientRect();
-                const scale = Math.max(rect.width / vW, rect.height / vH);
-                const offsetX = (rect.width - vW * scale) / 2;
-                const offsetY = (rect.height - vH * scale) / 2;
-
-                const screenPts = smoothCorners.map(p => ({
-                    x: p.x * scale + offsetX,
-                    y: p.y * scale + offsetY
-                }));
-
-                ctx.save();
-                ctx.beginPath();
-                ctx.moveTo(screenPts[0].x, screenPts[0].y);
-                for (let i = 1; i < 4; i++) ctx.lineTo(screenPts[i].x, screenPts[i].y);
-                ctx.closePath();
-
-                ctx.fillStyle = 'rgba(34, 211, 238, 0.16)';
-                ctx.fill();
-
-                ctx.shadowColor = 'rgba(34, 211, 238, 0.8)';
-                ctx.shadowBlur = 12;
-                ctx.strokeStyle = '#22d3ee';
-                ctx.lineWidth = 3.5;
-                ctx.lineJoin = 'round';
-                ctx.stroke();
-
-                ctx.shadowBlur = 0;
-                for (const p of screenPts) {
-                    ctx.beginPath();
-                    ctx.arc(p.x, p.y, 6, 0, Math.PI * 2);
-                    ctx.fillStyle = '#ffffff';
-                    ctx.fill();
-                    ctx.lineWidth = 2.5;
-                    ctx.strokeStyle = '#6366f1';
-                    ctx.stroke();
-                }
-                ctx.restore();
-
-                if (autoScanEnabled && now > autoCooldownUntil) {
-                    if (!autoAnchorCorners) {
-                        autoAnchorCorners = smoothCorners.map(p => ({ ...p }));
-                        autoStableStart = now;
-                    } else {
-                        const drift = Math.max(...smoothCorners.map((p, i) => Math.hypot(p.x - autoAnchorCorners[i].x, p.y - autoAnchorCorners[i].y)));
-                        if (drift < vW * 0.022) {
-                            const elapsed = now - autoStableStart;
-                            const pct = Math.min(1, elapsed / AUTO_HOLD_MS);
-                            liveStatusDot.className = 'w-2 h-2 rounded-full bg-cyan-400 animate-ping shrink-0';
-                            liveStatusText.textContent = 'Hold steady…';
-                            autoProgressRing.style.opacity = '1';
-                            autoProgressCircle.style.strokeDashoffset = String(276.46 * (1 - pct));
-                            if (pct >= 1) triggerCapture();
-                        } else {
-                            autoAnchorCorners = smoothCorners.map(p => ({ ...p }));
-                            autoStableStart = now;
-                            autoProgressCircle.style.strokeDashoffset = '276.46';
-                        }
-                    }
-                } else {
-                    liveStatusDot.className = 'w-2 h-2 rounded-full bg-emerald-400 shrink-0';
-                    liveStatusText.textContent = 'Document locked';
-                    autoProgressRing.style.opacity = '0';
-                }
-            }
-
-            // ==========================================
-            // 4. HIGH-CLARITY CAPTURE (grabFrame / takePhoto)
-            // ==========================================
-            async function triggerCapture() {
-                if (!isStreaming || !videoElement.videoWidth) return;
-
-                shutterFlash.classList.remove('hidden', 'animate-shutter-flash');
-                void shutterFlash.offsetWidth;
-                shutterFlash.classList.add('animate-shutter-flash');
-                if (navigator.vibrate) navigator.vibrate(15);
-
-                const vW = videoElement.videoWidth;
-                const vH = videoElement.videoHeight;
-                const frozenCorners = smoothCorners
-                    ? smoothCorners.map(p => ({ x: p.x, y: p.y }))
-                    : (targetCorners ? targetCorners.map(p => ({ x: p.x, y: p.y })) : null);
-
-                const fullCanvas = document.createElement('canvas');
-
-                // Option A: HD Full-Sensor Still Photo (deepest clarity if HD is toggled ON)
-                if (hdModeEnabled && imageCapturer && typeof imageCapturer.takePhoto === 'function') {
-                    try {
-                        const blob = await imageCapturer.takePhoto();
-                        const bmp = await createImageBitmap(blob);
-                        const maxDim = 2600;
-                        let w = bmp.width, h = bmp.height;
-                        if (w > h && w > maxDim) { h = Math.round(h * maxDim / w); w = maxDim; }
-                        else if (h > maxDim) { w = Math.round(w * maxDim / h); h = maxDim; }
-                        fullCanvas.width = w;
-                        fullCanvas.height = h;
-                        fullCanvas.getContext('2d').drawImage(bmp, 0, 0, w, h);
-                        bmp.close();
-
-                        const scaledCorners = frozenCorners
-                            ? frozenCorners.map(p => ({ x: p.x * (w / vW), y: p.y * (h / vH) }))
-                            : detectCornersStatic(fullCanvas);
-
-                        stopCamera();
-                        presentCropConfirmation(fullCanvas, scaledCorners);
-                        return;
+                        stream = await navigator.mediaDevices.getUserMedia(c);
+                        if (stream) break;
                     } catch (e) {
-                        console.warn('HD takePhoto fallback to fast frame:', e);
+                        lastErr = e;
+                    }
+                }
+                if (!stream) throw lastErr || new Error('Unable to access camera.');
+
+                scannerState.stream = stream;
+
+                const video = document.getElementById('scanner-video');
+                video.srcObject = stream;
+                video.muted = true;
+                await video.play();
+
+                // Populate camera switcher
+                const devices = await navigator.mediaDevices.enumerateDevices();
+                const cams = devices.filter(d => d.kind === 'videoinput');
+                const camSel = document.getElementById('scanner-camera-select');
+                if (cams.length > 1) {
+                    const activeId = stream.getVideoTracks()[0]?.getSettings()?.deviceId || '';
+                    camSel.innerHTML = cams.map((c, idx) =>
+                        `<option value="${escapeHtml(c.deviceId)}" ${c.deviceId === activeId ? 'selected' : ''}>${escapeHtml(c.label || `Camera ${idx + 1}`)}</option>`
+                    ).join('');
+                    camSel.classList.remove('hidden');
+                } else {
+                    camSel.classList.add('hidden');
+                }
+
+                const track = stream.getVideoTracks()[0];
+                const caps = track?.getCapabilities ? track.getCapabilities() : {};
+
+                // Auto Max Zoom-Out: force camera to its minimum possible zoom
+                if (caps.zoom && typeof caps.zoom.min === 'number') {
+                    try {
+                        await track.applyConstraints({ advanced: [{ zoom: caps.zoom.min }] });
+                    } catch (zoomErr) {
+                        console.warn('Auto max zoom-out failed:', zoomErr);
                     }
                 }
 
-                // Option B: Instant Uncompressed grabFrame() (no video compression blur)
-                let capturedViaGrab = false;
-                if (imageCapturer && typeof imageCapturer.grabFrame === 'function') {
-                    try {
-                        const bmp = await imageCapturer.grabFrame();
-                        fullCanvas.width = bmp.width;
-                        fullCanvas.height = bmp.height;
-                        fullCanvas.getContext('2d').drawImage(bmp, 0, 0);
-                        bmp.close();
-                        capturedViaGrab = true;
-                    } catch {}
+                // Continuous autofocus if supported
+                if (caps.focusMode && caps.focusMode.includes('continuous')) {
+                    track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
                 }
 
-                // Option C: Instant Video Canvas Fallback
-                if (!capturedViaGrab) {
-                    fullCanvas.width = vW;
-                    fullCanvas.height = vH;
-                    fullCanvas.getContext('2d').drawImage(videoElement, 0, 0, vW, vH);
-                }
+                const torchBtn = document.getElementById('btn-scanner-torch');
+                scannerState.torchOn = false;
+                torchBtn.classList.remove('bg-amber-500', 'text-slate-900');
+                if (caps.torch) torchBtn.classList.remove('hidden');
+                else torchBtn.classList.add('hidden');
 
-                const mappedCorners = frozenCorners
-                    ? frozenCorners.map(p => ({ x: p.x * (fullCanvas.width / vW), y: p.y * (fullCanvas.height / vH) }))
-                    : null;
-
-                stopCamera();
-                presentCropConfirmation(fullCanvas, mappedCorners);
+                startLiveOverlayLoop();
+            } catch (e) {
+                document.getElementById('scanner-camera-error-msg').textContent = e.message || 'Unable to access camera.';
+                errBox.classList.remove('hidden');
             }
+        }
 
-            captureBtn.addEventListener('click', triggerCapture);
-
-            function detectCornersStatic(canvas) {
-                const pW = Math.min(PROC_MAX_WIDTH, canvas.width);
-                const pH = Math.max(1, Math.round(canvas.height * (pW / canvas.width)));
-                const tmp = document.createElement('canvas');
-                tmp.width = pW;
-                tmp.height = pH;
-                const tCtx = tmp.getContext('2d', { willReadFrequently: true });
-                tCtx.drawImage(canvas, 0, 0, pW, pH);
-                const imgData = tCtx.getImageData(0, 0, pW, pH);
-                try {
-                    const quad = detectFromImageData(imgData, pW, pH);
-                    disposeProcBuffers();
-                    if (!quad) return null;
-                    const sX = canvas.width / pW;
-                    const sY = canvas.height / pH;
-                    return quad.map(p => ({ x: p.x * sX, y: p.y * sY }));
-                } catch {
-                    disposeProcBuffers();
-                    return null;
-                }
+        function stopCameraStream() {
+            if (scannerState.liveRaf) {
+                cancelAnimationFrame(scannerState.liveRaf);
+                scannerState.liveRaf = null;
             }
-
-            function loadFileIntoCanvas(file) {
-                return new Promise((resolve, reject) => {
-                    const url = URL.createObjectURL(file);
-                    const img = new Image();
-                    img.onload = () => {
-                        URL.revokeObjectURL(url);
-                        const maxDim = 2400;
-                        let w = img.width, h = img.height;
-                        if (w > h && w > maxDim) { h = Math.round(h * maxDim / w); w = maxDim; }
-                        else if (h > maxDim) { w = Math.round(w * maxDim / h); h = maxDim; }
-                        const c = document.createElement('canvas');
-                        c.width = w;
-                        c.height = h;
-                        c.getContext('2d').drawImage(img, 0, 0, w, h);
-                        resolve(c);
-                    };
-                    img.onerror = () => { URL.revokeObjectURL(url); reject(); };
-                    img.src = url;
-                });
+            if (scannerState.stream) {
+                scannerState.stream.getTracks().forEach(t => t.stop());
+                scannerState.stream = null;
             }
+        }
 
-            fallbackCameraInput.addEventListener('change', async (e) => {
-                const file = e.target.files[0];
-                fallbackCameraInput.value = '';
-                if (!file) return;
-                stopCamera();
-                startScreen.classList.add('hidden');
-                saveScreen.classList.add('hidden');
-                saveScreen.classList.remove('flex');
-                const c = await loadFileIntoCanvas(file);
-                presentCropConfirmation(c, detectCornersStatic(c));
-            });
-
-            galleryInput.addEventListener('change', async (e) => {
-                const files = Array.from(e.target.files || []);
-                galleryInput.value = '';
-                if (!files.length) return;
-                stopCamera();
-                startScreen.classList.add('hidden');
-                saveScreen.classList.add('hidden');
-                saveScreen.classList.remove('flex');
-                importQueue = files;
-                importTotal = files.length;
-                await processNextImportedFile();
-            });
-
-            async function processNextImportedFile() {
-                if (importQueue.length === 0) {
-                    importTotal = 0;
-                    showSaveScreen();
-                    return;
-                }
-                const idx = importTotal - importQueue.length + 1;
-                const file = importQueue.shift();
-                const c = await loadFileIntoCanvas(file);
-                if (importTotal > 1) {
-                    importQueueBadge.textContent = `Photo ${idx} of ${importTotal}`;
-                    importQueueBadge.classList.remove('hidden');
-                } else {
-                    importQueueBadge.classList.add('hidden');
-                }
-                presentCropConfirmation(c, detectCornersStatic(c));
+        async function toggleScannerTorch() {
+            const track = scannerState.stream?.getVideoTracks()?.[0];
+            if (!track) return;
+            try {
+                scannerState.torchOn = !scannerState.torchOn;
+                await track.applyConstraints({ advanced: [{ torch: scannerState.torchOn }] });
+                const btn = document.getElementById('btn-scanner-torch');
+                btn.classList.toggle('bg-amber-500', scannerState.torchOn);
+                btn.classList.toggle('text-slate-900', scannerState.torchOn);
+            } catch (e) {
+                scannerState.torchOn = false;
+                showToast('Flash not supported on this camera.', 'error');
             }
+        }
 
-            // ==========================================
-            // 5. CROP CONFIRMATION + 2.4x MAGNIFIER LOUPE
-            // ==========================================
-            function presentCropConfirmation(sourceCanvas, corners) {
-                fullUncroppedCanvas = sourceCanvas;
-                const w = sourceCanvas.width;
-                const h = sourceCanvas.height;
+        // ==========================================
+        // REAL-TIME EDGE OVERLAY & PAPER DETECTOR
+        // ==========================================
+        function startLiveOverlayLoop() {
+            const video = document.getElementById('scanner-video');
+            const overlay = document.getElementById('scanner-live-overlay');
+            const hintEl = document.getElementById('scanner-live-hint');
+            const probeCanvas = document.createElement('canvas');
+            const probeCtx = probeCanvas.getContext('2d', { willReadFrequently: true });
 
-                if (corners && corners.length === 4) {
-                    editableCorners = corners.map(c => ({ x: c.x, y: c.y }));
-                    savedAutoCorners = corners.map(c => ({ x: c.x, y: c.y }));
-                    isFullFrameMode = false;
-                } else {
-                    editableCorners = [
-                        { x: w * 0.08, y: h * 0.08 },
-                        { x: w * 0.92, y: h * 0.08 },
-                        { x: w * 0.92, y: h * 0.92 },
-                        { x: w * 0.08, y: h * 0.92 }
-                    ];
-                    savedAutoCorners = editableCorners.map(c => ({ x: c.x, y: c.y }));
-                    isFullFrameMode = false;
+            const loop = (ts) => {
+                if (!scannerState.stream) return;
+                if (video.videoWidth > 0 && video.videoHeight > 0) {
+                    const rect = overlay.getBoundingClientRect();
+                    if (overlay.width !== Math.round(rect.width) || overlay.height !== Math.round(rect.height)) {
+                        overlay.width = Math.round(rect.width);
+                        overlay.height = Math.round(rect.height);
+                    }
+
+                    const ctx = overlay.getContext('2d');
+                    ctx.clearRect(0, 0, overlay.width, overlay.height);
+
+                    // Compute letterboxed video display box inside overlay
+                    const vRatio = video.videoWidth / video.videoHeight;
+                    const cRatio = overlay.width / overlay.height;
+                    let drawW, drawH, offX, offY;
+                    if (vRatio > cRatio) {
+                        drawW = overlay.width;
+                        drawH = drawW / vRatio;
+                        offX = 0;
+                        offY = (overlay.height - drawH) / 2;
+                    } else {
+                        drawH = overlay.height;
+                        drawW = drawH * vRatio;
+                        offX = (overlay.width - drawW) / 2;
+                        offY = 0;
+                    }
+
+                    if (scannerState.detectMode === 'fixed') {
+                        const fixedPts = getFixedNormalizedQuad(video.videoWidth, video.videoHeight, scannerState.paperSize);
+                        scannerState.liveQuad = fixedPts;
+                        drawQuadOverlay(ctx, fixedPts, offX, offY, drawW, drawH, '#818cf8', true);
+                        hintEl.textContent = `Fixed ${scannerState.paperSize} Frame Ready`;
+                    } else {
+                        if (ts - scannerState.lastLiveDetect > 110) {
+                            scannerState.lastLiveDetect = ts;
+                            const pw = 160;
+                            const ph = Math.max(90, Math.round(pw / vRatio));
+                            probeCanvas.width = pw;
+                            probeCanvas.height = ph;
+                            probeCtx.drawImage(video, 0, 0, pw, ph);
+                            const imgData = probeCtx.getImageData(0, 0, pw, ph);
+                            scannerState.liveQuad = detectPaperQuadFromImageData(imgData, pw, ph);
+                        }
+                        if (scannerState.liveQuad) {
+                            drawQuadOverlay(ctx, scannerState.liveQuad, offX, offY, drawW, drawH, '#34d399', true);
+                            hintEl.textContent = 'Paper Edge Detected — Hold Steady';
+                        } else {
+                            hintEl.textContent = 'Place white bond paper on dark/black surface';
+                        }
+                    }
                 }
+                scannerState.liveRaf = requestAnimationFrame(loop);
+            };
+            scannerState.liveRaf = requestAnimationFrame(loop);
+        }
 
-                updateFullFrameBtnUI();
-                showView('cropConfirm');
-                cropPreviewCanvas.width = w;
-                cropPreviewCanvas.height = h;
-                drawEditableCropBox();
-            }
-
-            function updateFullFrameBtnUI() {
-                fullFrameToggleBtn.textContent = isFullFrameMode ? 'Auto-Fit' : 'Full Frame';
-            }
-
-            fullFrameToggleBtn.addEventListener('click', () => {
-                if (!fullUncroppedCanvas) return;
-                const w = fullUncroppedCanvas.width;
-                const h = fullUncroppedCanvas.height;
-                if (!isFullFrameMode) {
-                    savedAutoCorners = editableCorners.map(c => ({ ...c }));
-                    editableCorners = [{ x: 0, y: 0 }, { x: w, y: 0 }, { x: w, y: h }, { x: 0, y: h }];
-                    isFullFrameMode = true;
-                } else {
-                    editableCorners = savedAutoCorners.map(c => ({ ...c }));
-                    isFullFrameMode = false;
-                }
-                updateFullFrameBtnUI();
-                drawEditableCropBox();
-            });
-
-            rotateCropBtn.addEventListener('click', () => {
-                if (!fullUncroppedCanvas || !editableCorners) return;
-                const oldH = fullUncroppedCanvas.height;
-                const rot = rotateCanvas90CW(fullUncroppedCanvas);
-                editableCorners = orderCorners(editableCorners.map(p => ({ x: oldH - p.y, y: p.x })));
-                savedAutoCorners = orderCorners(savedAutoCorners.map(p => ({ x: oldH - p.y, y: p.x })));
-                fullUncroppedCanvas = rot;
-                cropPreviewCanvas.width = rot.width;
-                cropPreviewCanvas.height = rot.height;
-                drawEditableCropBox();
-            });
-
-            function drawEditableCropBox() {
-                if (!fullUncroppedCanvas || !editableCorners) return;
-                const ctx = cropPreviewCanvas.getContext('2d');
-                const w = cropPreviewCanvas.width;
-                const h = cropPreviewCanvas.height;
-
-                ctx.clearRect(0, 0, w, h);
-                ctx.drawImage(fullUncroppedCanvas, 0, 0);
-
+        function drawQuadOverlay(ctx, pts, offX, offY, drawW, drawH, strokeColor, darkOutside) {
+            const p = pts.map(pt => ({ x: offX + pt.x * drawW, y: offY + pt.y * drawH }));
+            if (darkOutside) {
                 ctx.save();
-                ctx.fillStyle = 'rgba(2, 6, 23, 0.62)';
+                ctx.fillStyle = 'rgba(2, 6, 23, 0.45)';
                 ctx.beginPath();
-                ctx.rect(0, 0, w, h);
-                ctx.moveTo(editableCorners[0].x, editableCorners[0].y);
-                for (let i = 3; i >= 0; i--) ctx.lineTo(editableCorners[i].x, editableCorners[i].y);
+                ctx.rect(0, 0, ctx.canvas.width, ctx.canvas.height);
+                ctx.moveTo(p[0].x, p[0].y);
+                ctx.lineTo(p[3].x, p[3].y);
+                ctx.lineTo(p[2].x, p[2].y);
+                ctx.lineTo(p[1].x, p[1].y);
                 ctx.closePath();
                 ctx.fill('evenodd');
                 ctx.restore();
+            }
 
-                const lineW = Math.max(w * 0.005, 4);
-                ctx.save();
+            ctx.save();
+            ctx.strokeStyle = strokeColor;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(p[0].x, p[0].y);
+            ctx.lineTo(p[1].x, p[1].y);
+            ctx.lineTo(p[2].x, p[2].y);
+            ctx.lineTo(p[3].x, p[3].y);
+            ctx.closePath();
+            ctx.stroke();
+
+            p.forEach(pt => {
+                ctx.fillStyle = '#ffffff';
                 ctx.beginPath();
-                ctx.strokeStyle = '#22d3ee';
-                ctx.lineWidth = lineW;
-                ctx.lineJoin = 'round';
-                ctx.moveTo(editableCorners[0].x, editableCorners[0].y);
-                for (let i = 1; i < 4; i++) ctx.lineTo(editableCorners[i].x, editableCorners[i].y);
-                ctx.closePath();
+                ctx.arc(pt.x, pt.y, 6, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = strokeColor;
+                ctx.lineWidth = 2.5;
                 ctx.stroke();
-
-                const handleR = Math.max(w * 0.024, 16);
-                for (let i = 0; i < 4; i++) {
-                    const isActive = i === activeHandleIndex;
-                    ctx.beginPath();
-                    ctx.arc(editableCorners[i].x, editableCorners[i].y, isActive ? handleR * 1.2 : handleR, 0, Math.PI * 2);
-                    ctx.fillStyle = isActive ? '#22d3ee' : 'rgba(255, 255, 255, 0.95)';
-                    ctx.fill();
-                    ctx.lineWidth = Math.max(w * 0.005, 3);
-                    ctx.strokeStyle = isActive ? '#ffffff' : '#6366f1';
-                    ctx.stroke();
-                }
-                ctx.restore();
-
-                if (activeHandleIndex !== -1) {
-                    const pt = editableCorners[activeHandleIndex];
-                    const loupeR = Math.max(w * 0.12, 90);
-                    const margin = loupeR * 0.35;
-                    const offsetDirY = pt.y < loupeR * 2.4 ? 1 : -1;
-                    const loupeX = Math.max(loupeR + 12, Math.min(w - loupeR - 12, pt.x));
-                    const loupeY = Math.max(loupeR + 12, Math.min(h - loupeR - 12, pt.y + offsetDirY * (loupeR * 1.55 + margin)));
-                    const srcHalf = loupeR / 2.4;
-
-                    ctx.save();
-                    ctx.beginPath();
-                    ctx.arc(loupeX, loupeY, loupeR, 0, Math.PI * 2);
-                    ctx.closePath();
-                    ctx.clip();
-
-                    ctx.fillStyle = '#020617';
-                    ctx.fillRect(loupeX - loupeR, loupeY - loupeR, loupeR * 2, loupeR * 2);
-                    ctx.drawImage(
-                        fullUncroppedCanvas,
-                        pt.x - srcHalf, pt.y - srcHalf, srcHalf * 2, srcHalf * 2,
-                        loupeX - loupeR, loupeY - loupeR, loupeR * 2, loupeR * 2
-                    );
-
-                    ctx.strokeStyle = '#22d3ee';
-                    ctx.lineWidth = Math.max(w * 0.003, 2);
-                    ctx.beginPath();
-                    ctx.moveTo(loupeX - loupeR * 0.35, loupeY);
-                    ctx.lineTo(loupeX + loupeR * 0.35, loupeY);
-                    ctx.moveTo(loupeX, loupeY - loupeR * 0.35);
-                    ctx.lineTo(loupeX, loupeY + loupeR * 0.35);
-                    ctx.stroke();
-                    ctx.restore();
-
-                    ctx.save();
-                    ctx.beginPath();
-                    ctx.arc(loupeX, loupeY, loupeR, 0, Math.PI * 2);
-                    ctx.lineWidth = Math.max(w * 0.007, 5);
-                    ctx.strokeStyle = '#22d3ee';
-                    ctx.shadowColor = 'rgba(0,0,0,0.6)';
-                    ctx.shadowBlur = 16;
-                    ctx.stroke();
-                    ctx.restore();
-                }
-            }
-
-            function getCanvasPointerPos(e) {
-                const rect = cropPreviewCanvas.getBoundingClientRect();
-                const touch = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
-                const clientX = touch ? touch.clientX : e.clientX;
-                const clientY = touch ? touch.clientY : e.clientY;
-                return {
-                    x: (clientX - rect.left) * (cropPreviewCanvas.width / rect.width),
-                    y: (clientY - rect.top) * (cropPreviewCanvas.height / rect.height)
-                };
-            }
-
-            function onPointerDown(e) {
-                if (cropPreviewCanvas.classList.contains('hidden') || !editableCorners) return;
-                e.preventDefault();
-                const pos = getCanvasPointerPos(e);
-                const hitR = Math.max(cropPreviewCanvas.width * 0.09, 70);
-                let closest = -1, bestDist = hitR * hitR;
-                for (let i = 0; i < 4; i++) {
-                    const d = (pos.x - editableCorners[i].x) ** 2 + (pos.y - editableCorners[i].y) ** 2;
-                    if (d < bestDist) { bestDist = d; closest = i; }
-                }
-                if (closest !== -1) {
-                    activeHandleIndex = closest;
-                    drawEditableCropBox();
-                }
-            }
-
-            function onPointerMove(e) {
-                if (activeHandleIndex === -1 || !editableCorners) return;
-                e.preventDefault();
-                const pos = getCanvasPointerPos(e);
-                editableCorners[activeHandleIndex].x = Math.max(0, Math.min(pos.x, cropPreviewCanvas.width));
-                editableCorners[activeHandleIndex].y = Math.max(0, Math.min(pos.y, cropPreviewCanvas.height));
-                isFullFrameMode = false;
-                updateFullFrameBtnUI();
-                drawEditableCropBox();
-            }
-
-            function onPointerUp() {
-                if (activeHandleIndex !== -1) {
-                    activeHandleIndex = -1;
-                    drawEditableCropBox();
-                }
-            }
-
-            cropPreviewCanvas.addEventListener('touchstart', onPointerDown, { passive: false });
-            cropPreviewCanvas.addEventListener('mousedown', onPointerDown);
-            cropPreviewCanvas.addEventListener('touchmove', onPointerMove, { passive: false });
-            window.addEventListener('mousemove', onPointerMove);
-            window.addEventListener('touchend', onPointerUp);
-            window.addEventListener('mouseup', onPointerUp);
-
-            retakeCropBtn.addEventListener('click', () => {
-                fullUncroppedCanvas = null;
-                editableCorners = null;
-                if (importQueue.length > 0) processNextImportedFile();
-                else startScanner();
             });
+            ctx.restore();
+        }
 
-            applyCropBtn.addEventListener('click', () => {
-                executeWarpAndProceed(fullUncroppedCanvas, editableCorners);
-            });
+        function getFixedNormalizedQuad(imgW, imgH, paperSize) {
+            const targetRatio = SCANNER_RATIOS[paperSize] || SCANNER_RATIOS.A4;
+            const imgRatio = imgW / imgH;
+            let boxW, boxH;
+            if (imgRatio > targetRatio) {
+                boxH = 0.86;
+                boxW = (boxH * targetRatio) / imgRatio;
+            } else {
+                boxW = 0.86;
+                boxH = (boxW * imgRatio) / targetRatio;
+            }
+            boxW = Math.min(0.92, boxW);
+            boxH = Math.min(0.92, boxH);
+            const left = (1 - boxW) / 2;
+            const top = (1 - boxH) / 2;
+            return [
+                { x: left, y: top },
+                { x: left + boxW, y: top },
+                { x: left + boxW, y: top + boxH },
+                { x: left, y: top + boxH }
+            ];
+        }
 
-            // ==========================================
-            // 6. CUBIC WARP + WHOLE-IMAGE CLARITY ENGINE
-            // ==========================================
-            function executeWarpAndProceed(sourceCanvas, cornersToUse) {
-                let src = null, dst = null, srcTri = null, dstTri = null, M = null;
-                try {
-                    const outCanvas = document.createElement('canvas');
+        // Pure-JS Paper Quad Detector (Otsu Thresholding + Largest Connected Bright Component)
+        function detectPaperQuadFromImageData(imageData, w, h) {
+            const data = imageData.data;
+            const n = w * h;
+            const lum = new Uint8Array(n);
+            const hist = new Uint32Array(256);
 
-                    if (cornersToUse && cornersToUse.length === 4 && !isFullFrameExact(cornersToUse, sourceCanvas.width, sourceCanvas.height)) {
-                        src = cv.imread(sourceCanvas);
-                        dst = new cv.Mat();
-                        const ordered = orderCorners(cornersToUse);
-                        const w1 = Math.hypot(ordered[2].x - ordered[3].x, ordered[2].y - ordered[3].y);
-                        const w2 = Math.hypot(ordered[1].x - ordered[0].x, ordered[1].y - ordered[0].y);
-                        const maxW = Math.max(10, Math.round(Math.max(w1, w2)));
+            for (let i = 0, j = 0; i < data.length; i += 4, j++) {
+                const l = (data[i] * 77 + data[i + 1] * 150 + data[i + 2] * 29) >> 8;
+                lum[j] = l;
+                hist[l]++;
+            }
 
-                        const h1 = Math.hypot(ordered[1].x - ordered[2].x, ordered[1].y - ordered[2].y);
-                        const h2 = Math.hypot(ordered[0].x - ordered[3].x, ordered[0].y - ordered[3].y);
-                        const maxH = Math.max(10, Math.round(Math.max(h1, h2)));
+            let sum = 0;
+            for (let t = 0; t < 256; t++) sum += t * hist[t];
+            let sumB = 0, wB = 0, maxVar = 0, threshold = 128;
+            for (let t = 0; t < 256; t++) {
+                wB += hist[t];
+                if (wB === 0) continue;
+                const wF = n - wB;
+                if (wF === 0) break;
+                sumB += t * hist[t];
+                const mB = sumB / wB;
+                const mF = (sum - sumB) / wF;
+                const varBetween = wB * wF * (mB - mF) * (mB - mF);
+                if (varBetween > maxVar) {
+                    maxVar = varBetween;
+                    threshold = t;
+                }
+            }
+            threshold = Math.max(80, Math.min(185, threshold));
 
-                        srcTri = cv.matFromArray(4, 1, cv.CV_32FC2, [
-                            ordered[0].x, ordered[0].y, ordered[1].x, ordered[1].y,
-                            ordered[2].x, ordered[2].y, ordered[3].x, ordered[3].y
-                        ]);
-                        dstTri = cv.matFromArray(4, 1, cv.CV_32FC2, [0, 0, maxW, 0, maxW, maxH, 0, maxH]);
-                        M = cv.getPerspectiveTransform(srcTri, dstTri);
-                        // INTER_CUBIC preserves crispness on far-side perspective-stretched text
-                        cv.warpPerspective(src, dst, M, new cv.Size(maxW, maxH), cv.INTER_CUBIC, cv.BORDER_CONSTANT, new cv.Scalar());
-                        cv.imshow(outCanvas, dst);
-                    } else {
-                        outCanvas.width = sourceCanvas.width;
-                        outCanvas.height = sourceCanvas.height;
-                        outCanvas.getContext('2d').drawImage(sourceCanvas, 0, 0);
+            const mask = new Uint8Array(n);
+            for (let i = 0; i < n; i++) {
+                if (lum[i] >= threshold) mask[i] = 1;
+            }
+
+            const visited = new Uint8Array(n);
+            const queue = new Int32Array(n);
+            let bestCount = 0;
+            let bestComp = null;
+
+            for (let i = 0; i < n; i++) {
+                if (mask[i] === 1 && visited[i] === 0) {
+                    let head = 0, tail = 0;
+                    queue[tail++] = i;
+                    visited[i] = 1;
+                    while (head < tail) {
+                        const cur = queue[head++];
+                        const cx = cur % w;
+                        const cy = (cur - cx) / w;
+                        if (cx > 0 && mask[cur - 1] && !visited[cur - 1]) { visited[cur - 1] = 1; queue[tail++] = cur - 1; }
+                        if (cx + 1 < w && mask[cur + 1] && !visited[cur + 1]) { visited[cur + 1] = 1; queue[tail++] = cur + 1; }
+                        if (cy > 0 && mask[cur - w] && !visited[cur - w]) { visited[cur - w] = 1; queue[tail++] = cur - w; }
+                        if (cy + 1 < h && mask[cur + w] && !visited[cur + w]) { visited[cur + w] = 1; queue[tail++] = cur + w; }
                     }
-
-                    currentScannedPage = {
-                        width: outCanvas.width,
-                        height: outCanvas.height,
-                        masterCanvas: outCanvas,
-                        activeFilter: 'original',
-                        clarity: true, // Anti-Blur Whole-Image Clarity ON by default
-                        cache: {},
-                        dataUrl: ''
-                    };
-
-                    finishSaveBtnLabel.textContent = importQueue.length > 0 ? 'Next Photo' : 'Done';
-                    updateClarityBtnUI(true);
-                    updateFilterPillsUI('original');
-                    showView('reviewActions');
-
-                    // Compute crisp sharpened Original immediately
-                    renderActiveReviewVariant();
-                } catch (err) {
-                    console.error('Warp error:', err);
-                } finally {
-                    if (src) src.delete();
-                    if (dst) dst.delete();
-                    if (srcTri) srcTri.delete();
-                    if (dstTri) dstTri.delete();
-                    if (M) M.delete();
-                }
-            }
-
-            function isFullFrameExact(corners, w, h) {
-                return corners[0].x <= 1 && corners[0].y <= 1 &&
-                       corners[1].x >= w - 1 && corners[1].y <= 1 &&
-                       corners[2].x >= w - 1 && corners[2].y >= h - 1 &&
-                       corners[3].x <= 1 && corners[3].y >= h - 1;
-            }
-
-            function renderActiveReviewVariant() {
-                if (!currentScannedPage) return;
-                const key = `${currentScannedPage.clarity ? 'c1' : 'c0'}_${currentScannedPage.activeFilter}`;
-                if (currentScannedPage.cache[key]) {
-                    currentScannedPage.dataUrl = currentScannedPage.cache[key];
-                    previewImage.src = currentScannedPage.dataUrl;
-                    return;
-                }
-
-                filterBusyOverlay.classList.remove('hidden');
-                setTimeout(() => {
-                    const url = computeFilterDataUrl(
-                        currentScannedPage.masterCanvas,
-                        currentScannedPage.activeFilter,
-                        currentScannedPage.clarity
-                    );
-                    currentScannedPage.cache[key] = url;
-                    currentScannedPage.dataUrl = url;
-                    previewImage.src = url;
-                    filterBusyOverlay.classList.add('hidden');
-                }, 16);
-            }
-
-            function computeFilterDataUrl(masterCanvas, filterType, clarityOn) {
-                if (filterType === 'original' && !clarityOn) {
-                    return masterCanvas.toDataURL('image/jpeg', 0.94);
-                }
-
-                let raw = null, src = null, blurSharp = null, out = null;
-                let rgb = null, hsv = null, channels = null, V = null, S = null;
-                let bg = null, cleanV = null, gray = null, norm = null, sharp = null;
-
-                try {
-                    raw = cv.imread(masterCanvas);
-
-                    // Step 1: Whole-Image Anti-Blur Clarity Pass (Unsharp Mask + micro-contrast)
-                    if (clarityOn) {
-                        src = new cv.Mat();
-                        blurSharp = new cv.Mat();
-                        cv.GaussianBlur(raw, blurSharp, new cv.Size(5, 5), 1.35);
-                        cv.addWeighted(raw, 1.65, blurSharp, -0.65, 0, src);
-                    } else {
-                        src = raw.clone();
+                    if (tail > bestCount) {
+                        bestCount = tail;
+                        bestComp = queue.slice(0, tail);
                     }
-
-                    if (filterType === 'original') {
-                        out = src.clone();
-                    } else {
-                        out = new cv.Mat();
-                        if (filterType === 'magic') {
-                            rgb = new cv.Mat();
-                            hsv = new cv.Mat();
-                            channels = new cv.MatVector();
-                            bg = new cv.Mat();
-                            cleanV = new cv.Mat();
-
-                            cv.cvtColor(src, rgb, cv.COLOR_RGBA2RGB, 0);
-                            cv.cvtColor(rgb, hsv, cv.COLOR_RGB2HSV, 0);
-                            cv.split(hsv, channels);
-                            V = channels.get(2);
-                            S = channels.get(1);
-
-                            let ksize = Math.floor(src.cols / 16);
-                            if (ksize % 2 === 0) ksize++;
-                            if (ksize < 31) ksize = 31;
-
-                            cv.GaussianBlur(V, bg, new cv.Size(ksize, ksize), 0);
-                            cv.divide(V, bg, cleanV, 255);
-                            cleanV.convertTo(cleanV, -1, 1.18, -14);
-                            S.convertTo(S, -1, 1.15, 0);
-
-                            channels.set(1, S);
-                            channels.set(2, cleanV);
-                            cv.merge(channels, hsv);
-                            cv.cvtColor(hsv, rgb, cv.COLOR_HSV2RGB, 0);
-                            cv.cvtColor(rgb, out, cv.COLOR_RGB2RGBA, 0);
-                        } else if (filterType === 'bw') {
-                            gray = new cv.Mat();
-                            bg = new cv.Mat();
-                            norm = new cv.Mat();
-                            sharp = new cv.Mat();
-
-                            cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY, 0);
-                            let ksize = Math.floor(src.cols / 18);
-                            if (ksize % 2 === 0) ksize++;
-                            if (ksize < 25) ksize = 25;
-
-                            cv.GaussianBlur(gray, bg, new cv.Size(ksize, ksize), 0);
-                            cv.divide(gray, bg, norm, 255);
-                            norm.convertTo(sharp, -1, 2.1, -170);
-                            cv.cvtColor(sharp, out, cv.COLOR_GRAY2RGBA, 0);
-                        } else if (filterType === 'gray') {
-                            gray = new cv.Mat();
-                            bg = new cv.Mat();
-                            norm = new cv.Mat();
-                            cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY, 0);
-                            let ksize = Math.floor(src.cols / 16);
-                            if (ksize % 2 === 0) ksize++;
-                            if (ksize < 25) ksize = 25;
-                            cv.GaussianBlur(gray, bg, new cv.Size(ksize, ksize), 0);
-                            cv.divide(gray, bg, norm, 255);
-                            norm.convertTo(norm, -1, 1.15, -12);
-                            cv.cvtColor(norm, out, cv.COLOR_GRAY2RGBA, 0);
-                        }
-                    }
-
-                    const outCanvas = document.createElement('canvas');
-                    cv.imshow(outCanvas, out);
-                    return outCanvas.toDataURL('image/jpeg', 0.93);
-                } catch (e) {
-                    console.error('Filter error:', e);
-                    return masterCanvas.toDataURL('image/jpeg', 0.94);
-                } finally {
-                    [raw, src, blurSharp, out, rgb, hsv, channels, V, S, bg, cleanV, gray, norm, sharp].forEach(m => {
-                        if (m) try { m.delete(); } catch {}
-                    });
                 }
             }
 
-            clarityToggleBtn.addEventListener('click', () => {
-                if (!currentScannedPage) return;
-                currentScannedPage.clarity = !currentScannedPage.clarity;
-                updateClarityBtnUI(currentScannedPage.clarity);
-                renderActiveReviewVariant();
-            });
+            if (!bestComp || bestCount < n * 0.10 || bestCount > n * 0.97) return null;
 
-            function updateClarityBtnUI(isOn) {
-                if (isOn) {
-                    clarityToggleBtn.className = 'px-3 py-2 rounded-full text-xs font-bold border transition-all active:scale-95 flex items-center space-x-1 bg-cyan-500/25 border-cyan-400 text-cyan-200';
-                    clarityToggleBtn.innerHTML = '<span>🔍 Clarity: ON</span>';
+            let tl = null, tr = null, br = null, bl = null;
+            let minSum = Infinity, maxSum = -Infinity, minDiff = Infinity, maxDiff = -Infinity;
+
+            for (let k = 0; k < bestComp.length; k++) {
+                const idx = bestComp[k];
+                const x = idx % w;
+                const y = (idx - x) / w;
+                const s = x + y;
+                const d = x - y;
+                if (s < minSum) { minSum = s; tl = { x, y }; }
+                if (s > maxSum) { maxSum = s; br = { x, y }; }
+                if (d > maxDiff) { maxDiff = d; tr = { x, y }; }
+                if (d < minDiff) { minDiff = d; bl = { x, y }; }
+            }
+
+            const area = Math.abs(
+                (tl.x * tr.y - tr.x * tl.y) +
+                (tr.x * br.y - br.x * tr.y) +
+                (br.x * bl.y - bl.x * br.y) +
+                (bl.x * tl.y - tl.x * bl.y)
+            ) / 2;
+
+            if (area < n * 0.10) return null;
+
+            return [
+                { x: tl.x / w, y: tl.y / h },
+                { x: tr.x / w, y: tr.y / h },
+                { x: br.x / w, y: br.y / h },
+                { x: bl.x / w, y: bl.y / h }
+            ];
+        }
+
+        function detectQuadFromCanvas(canvas) {
+            const pw = 240;
+            const ph = Math.max(120, Math.round(pw * (canvas.height / canvas.width)));
+            const probe = document.createElement('canvas');
+            probe.width = pw;
+            probe.height = ph;
+            const ctx = probe.getContext('2d', { willReadFrequently: true });
+            ctx.drawImage(canvas, 0, 0, pw, ph);
+            return detectPaperQuadFromImageData(ctx.getImageData(0, 0, pw, ph), pw, ph);
+        }
+
+        // ==========================================
+        // INSTANT CAPTURE & GALLERY IMPORT
+        // ==========================================
+        function captureCameraFrame() {
+            if (scannerState.isCapturing) return;
+            const video = document.getElementById('scanner-video');
+            if (!video || !video.videoWidth) return showToast('Camera is not ready yet.', 'error');
+
+            scannerState.isCapturing = true;
+            try {
+                const flash = document.getElementById('scanner-shutter-flash');
+                if (flash) {
+                    flash.classList.remove('hidden');
+                    setTimeout(() => flash.classList.add('hidden'), 120);
+                }
+                if (navigator.vibrate) navigator.vibrate(15);
+
+                const rawCanvas = document.createElement('canvas');
+                rawCanvas.width = video.videoWidth;
+                rawCanvas.height = video.videoHeight;
+                rawCanvas.getContext('2d').drawImage(video, 0, 0, rawCanvas.width, rawCanvas.height);
+
+                let cropPoints;
+                if (scannerState.detectMode === 'fixed') {
+                    cropPoints = getFixedNormalizedQuad(rawCanvas.width, rawCanvas.height, scannerState.paperSize);
                 } else {
-                    clarityToggleBtn.className = 'px-3 py-2 rounded-full text-xs font-bold border transition-all active:scale-95 flex items-center space-x-1 bg-white/10 border-white/15 text-slate-300';
-                    clarityToggleBtn.innerHTML = '<span>🔍 Clarity: OFF</span>';
-                }
-            }
-
-            document.querySelectorAll('.filter-pill').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    if (!currentScannedPage) return;
-                    currentScannedPage.activeFilter = btn.dataset.filter;
-                    updateFilterPillsUI(btn.dataset.filter);
-                    renderActiveReviewVariant();
-                });
-            });
-
-            function updateFilterPillsUI(active) {
-                document.querySelectorAll('.filter-pill').forEach(btn => {
-                    btn.className = btn.dataset.filter === active
-                        ? 'filter-pill flex-1 py-2 px-3 rounded-xl text-xs font-bold whitespace-nowrap transition-all border bg-gradient-to-r from-indigo-500 to-cyan-500 text-white border-white/25 shadow-md'
-                        : 'filter-pill flex-1 py-2 px-3 rounded-xl text-xs font-bold whitespace-nowrap transition-all border bg-white/10 text-slate-300 border-white/10 hover:bg-white/15';
-                });
-            }
-
-            // ==========================================
-            // 7. REVIEW ACTIONS
-            // ==========================================
-            backToCropBtn.addEventListener('click', () => {
-                if (!fullUncroppedCanvas) return;
-                showView('cropConfirm');
-                cropPreviewCanvas.width = fullUncroppedCanvas.width;
-                cropPreviewCanvas.height = fullUncroppedCanvas.height;
-                drawEditableCropBox();
-            });
-
-            rotateReviewBtn.addEventListener('click', () => {
-                if (!currentScannedPage) return;
-                const rot = rotateCanvas90CW(currentScannedPage.masterCanvas);
-                currentScannedPage.masterCanvas = rot;
-                currentScannedPage.width = rot.width;
-                currentScannedPage.height = rot.height;
-                currentScannedPage.cache = {};
-                renderActiveReviewVariant();
-            });
-
-            discardPageBtn.addEventListener('click', () => {
-                currentScannedPage = null;
-                fullUncroppedCanvas = null;
-                if (importQueue.length > 0) processNextImportedFile();
-                else if (capturedPages.length > 0 && isFallbackMode) showSaveScreen();
-                else startScanner();
-            });
-
-            addPageBtn.addEventListener('click', () => {
-                if (currentScannedPage) {
-                    capturedPages.push(currentScannedPage);
-                    currentScannedPage = null;
-                    fullUncroppedCanvas = null;
-                }
-                startScanner();
-            });
-
-            finishSaveBtn.addEventListener('click', () => {
-                if (currentScannedPage) {
-                    capturedPages.push(currentScannedPage);
-                    currentScannedPage = null;
-                    fullUncroppedCanvas = null;
-                }
-                if (importQueue.length > 0) processNextImportedFile();
-                else showSaveScreen();
-            });
-
-            // ==========================================
-            // 8. SAVE STUDIO, REORDERING & PDF EXPORT
-            // ==========================================
-            function showSaveScreen() {
-                mainAppContainer.classList.add('hidden');
-                saveScreen.classList.remove('hidden');
-                saveScreen.classList.add('flex');
-                updateQualityPillsUI();
-                renderCapturedGallery();
-            }
-
-            document.querySelectorAll('.quality-pill').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    pdfQuality = btn.dataset.quality;
-                    updateQualityPillsUI();
-                    updatePdfEstimate();
-                });
-            });
-
-            function updateQualityPillsUI() {
-                document.querySelectorAll('.quality-pill').forEach(btn => {
-                    btn.className = btn.dataset.quality === pdfQuality
-                        ? 'quality-pill py-2.5 rounded-xl text-xs font-bold transition-all bg-white text-indigo-600 shadow-sm'
-                        : 'quality-pill py-2.5 rounded-xl text-xs font-bold transition-all text-slate-500 hover:text-slate-700';
-                });
-            }
-
-            function updatePdfEstimate() {
-                if (capturedPages.length === 0) { pdfEstimateText.textContent = ''; return; }
-                const factor = pdfQuality === 'high' ? 1.0 : (pdfQuality === 'balanced' ? 0.55 : 0.28);
-                let totalBytes = 0;
-                for (const p of capturedPages) totalBytes += (p.dataUrl.length * 0.75) * factor;
-                const mb = totalBytes / (1024 * 1024);
-                pdfEstimateText.textContent = mb >= 1 ? `~${mb.toFixed(1)} MB` : `~${Math.max(30, Math.round(totalBytes / 1024))} KB`;
-            }
-
-            function renderCapturedGallery() {
-                thumbnailsContainer.innerHTML = '';
-                const count = capturedPages.length;
-
-                if (count === 0) {
-                    pageCountText.textContent = 'No Pages Captured';
-                    downloadPdfBtn.disabled = true;
-                    downloadPdfBtn.classList.add('opacity-50');
-                    sharePdfBtn.classList.add('opacity-50');
-                    downloadBtnText.textContent = 'Save to PDF';
-                    updatePdfEstimate();
-                    return;
+                    cropPoints = detectQuadFromCanvas(rawCanvas)
+                        || scannerState.liveQuad
+                        || getFixedNormalizedQuad(rawCanvas.width, rawCanvas.height, scannerState.paperSize);
                 }
 
-                downloadPdfBtn.disabled = false;
-                downloadPdfBtn.classList.remove('opacity-50');
-                sharePdfBtn.classList.remove('opacity-50');
-                pageCountText.textContent = `${count} ${count === 1 ? 'Page' : 'Pages'} Ready`;
-                downloadBtnText.textContent = `Save ${count} ${count === 1 ? 'Page' : 'Pages'} PDF`;
-                updatePdfEstimate();
+                // Always capture in Original colors (no enhancement)
+                const finalCanvas = buildWarpedFilteredCanvas(rawCanvas, cropPoints, 'original', 'export');
+                const jpegQuality = scannerState.quality === 'ultra' ? 0.94 : 0.86;
+                const dataUrl = finalCanvas.toDataURL('image/jpeg', jpegQuality);
 
-                capturedPages.forEach((page, index) => {
-                    const card = document.createElement('div');
-                    card.className = 'relative shrink-0 w-32 flex flex-col items-center snap-center bg-white rounded-2xl border border-slate-200 p-2 shadow-sm';
-
-                    const imgBox = document.createElement('div');
-                    imgBox.className = 'relative w-full aspect-[3/4] rounded-xl overflow-hidden bg-slate-100 flex items-center justify-center';
-
-                    const img = document.createElement('img');
-                    img.src = page.dataUrl;
-                    img.className = 'max-w-full max-h-full object-contain';
-
-                    const deleteBtn = document.createElement('button');
-                    deleteBtn.className = 'absolute top-1.5 right-1.5 bg-red-500/90 hover:bg-red-600 text-white rounded-full p-1.5 shadow active:scale-90 transition-all';
-                    deleteBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
-                    deleteBtn.onclick = () => {
-                        capturedPages.splice(index, 1);
-                        if (capturedPages.length === 0) resetToStart();
-                        else renderCapturedGallery();
-                    };
-
-                    const badge = document.createElement('div');
-                    badge.className = 'absolute bottom-1.5 left-1.5 bg-slate-900/75 backdrop-blur-sm text-[10px] font-bold px-2 py-0.5 rounded-md text-white';
-                    badge.textContent = `${index + 1}`;
-
-                    imgBox.appendChild(img);
-                    imgBox.appendChild(deleteBtn);
-                    imgBox.appendChild(badge);
-                    card.appendChild(imgBox);
-
-                    const orderBar = document.createElement('div');
-                    orderBar.className = 'w-full flex justify-between items-center mt-2 px-1';
-
-                    const leftBtn = document.createElement('button');
-                    leftBtn.disabled = index === 0;
-                    leftBtn.className = `p-1.5 rounded-lg text-xs font-bold ${index === 0 ? 'text-slate-300' : 'text-slate-600 bg-slate-100 active:bg-slate-200'}`;
-                    leftBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>';
-                    leftBtn.onclick = () => {
-                        if (index > 0) {
-                            [capturedPages[index - 1], capturedPages[index]] = [capturedPages[index], capturedPages[index - 1]];
-                            renderCapturedGallery();
-                        }
-                    };
-
-                    const filterTag = document.createElement('span');
-                    filterTag.className = 'text-[10px] font-semibold text-slate-400 uppercase';
-                    filterTag.textContent = page.activeFilter === 'bw' ? 'B&W' : page.activeFilter;
-
-                    const rightBtn = document.createElement('button');
-                    rightBtn.disabled = index === count - 1;
-                    rightBtn.className = `p-1.5 rounded-lg text-xs font-bold ${index === count - 1 ? 'text-slate-300' : 'text-slate-600 bg-slate-100 active:bg-slate-200'}`;
-                    rightBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>';
-                    rightBtn.onclick = () => {
-                        if (index < count - 1) {
-                            [capturedPages[index + 1], capturedPages[index]] = [capturedPages[index], capturedPages[index + 1]];
-                            renderCapturedGallery();
-                        }
-                    };
-
-                    orderBar.appendChild(leftBtn);
-                    orderBar.appendChild(filterTag);
-                    orderBar.appendChild(rightBtn);
-                    card.appendChild(orderBar);
-                    thumbnailsContainer.appendChild(card);
+                scannerState.pages.push({
+                    dataUrl,
+                    rawCanvas,
+                    cropPoints: cropPoints.map(p => ({ ...p })),
+                    filter: 'original',
+                    width: finalCanvas.width,
+                    height: finalCanvas.height
                 });
+
+                updatePagesSidebarUI(true);
+                showToast(`Page ${scannerState.pages.length} added (Original)`, 'success');
+            } finally {
+                scannerState.isCapturing = false;
             }
+        }
 
-            async function buildPdfDocument() {
-                const preset = QUALITY_PRESETS[pdfQuality];
-                let doc = null;
+        async function handleGalleryImport(event) {
+            const files = Array.from(event.target.files || []);
+            event.target.value = '';
+            if (!files.length) return;
 
-                for (let i = 0; i < capturedPages.length; i++) {
-                    const page = capturedPages[i];
-                    const { dataUrl, width, height } = await encodePageForPdf(page, preset);
-                    const orientation = width > height ? 'l' : 'p';
-
-                    if (i === 0) doc = new jsPDF({ orientation, unit: 'px', format: [width, height], compress: true });
-                    else { doc.addPage([width, height], orientation); doc.setPage(i + 1); }
-
-                    doc.addImage(dataUrl, 'JPEG', 0, 0, width, height, undefined, 'FAST');
-                }
-                return doc;
-            }
-
-            function encodePageForPdf(page, preset) {
-                return new Promise((resolve) => {
-                    if (pdfQuality === 'high' && Math.max(page.width, page.height) <= preset.maxDim) {
-                        resolve({ dataUrl: page.dataUrl, width: page.width, height: page.height });
-                        return;
-                    }
-                    const img = new Image();
-                    img.onload = () => {
-                        let w = img.width, h = img.height;
-                        const maxSide = Math.max(w, h);
-                        if (maxSide > preset.maxDim) {
-                            const scale = preset.maxDim / maxSide;
-                            w = Math.round(w * scale);
-                            h = Math.round(h * scale);
-                        }
-                        const c = document.createElement('canvas');
-                        c.width = w;
-                        c.height = h;
-                        c.getContext('2d').drawImage(img, 0, 0, w, h);
-                        resolve({ dataUrl: c.toDataURL('image/jpeg', preset.jpeg), width: w, height: h });
-                    };
-                    img.src = page.dataUrl;
-                });
-            }
-
-            downloadPdfBtn.addEventListener('click', async () => {
-                if (capturedPages.length === 0) return;
-                const origText = downloadBtnText.textContent;
-                downloadBtnText.textContent = 'Building PDF…';
-                downloadPdfBtn.disabled = true;
-
+            let added = 0;
+            for (const file of files) {
                 try {
-                    const doc = await buildPdfDocument();
-                    let name = filenameInput.value.trim().replace(/[\\/:*?"<>|]/g, '_');
-                    if (!name) name = `Scanned_Document_${Date.now()}`;
-                    doc.save(`${name}.pdf`);
-                    downloadBtnText.textContent = 'Saved!';
-                    setTimeout(() => resetToStart(), 1100);
+                    const rawCanvas = await loadImageFileToCanvas(file);
+                    const detected = detectQuadFromCanvas(rawCanvas);
+                    const cropPoints = detected || [
+                        { x: 0.01, y: 0.01 },
+                        { x: 0.99, y: 0.01 },
+                        { x: 0.99, y: 0.99 },
+                        { x: 0.01, y: 0.99 }
+                    ];
+                    const finalCanvas = buildWarpedFilteredCanvas(rawCanvas, cropPoints, 'original', 'export');
+                    const jpegQuality = scannerState.quality === 'ultra' ? 0.94 : 0.86;
+                    scannerState.pages.push({
+                        dataUrl: finalCanvas.toDataURL('image/jpeg', jpegQuality),
+                        rawCanvas,
+                        cropPoints: cropPoints.map(p => ({ ...p })),
+                        filter: 'original',
+                        width: finalCanvas.width,
+                        height: finalCanvas.height
+                    });
+                    added++;
                 } catch (err) {
-                    console.error('PDF export error:', err);
-                    downloadBtnText.textContent = origText;
-                    downloadPdfBtn.disabled = false;
+                    console.error('Import error:', err);
+                }
+            }
+
+            if (added > 0) {
+                updatePagesSidebarUI(true);
+                showToast(`Imported ${added} page${added > 1 ? 's' : ''} (Click any page to Edit/Enhance)`, 'success');
+            }
+        }
+
+        function loadImageFileToCanvas(file) {
+            return new Promise((resolve, reject) => {
+                const url = URL.createObjectURL(file);
+                const img = new Image();
+                img.onload = () => {
+                    URL.revokeObjectURL(url);
+                    const maxDim = 2800;
+                    let w = img.width, h = img.height;
+                    if (w > h && w > maxDim) { h = Math.round(h * maxDim / w); w = maxDim; }
+                    else if (h > maxDim) { w = Math.round(w * maxDim / h); h = maxDim; }
+                    const c = document.createElement('canvas');
+                    c.width = w;
+                    c.height = h;
+                    c.getContext('2d').drawImage(img, 0, 0, w, h);
+                    resolve(c);
+                };
+                img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Invalid image')); };
+                img.src = url;
+            });
+        }
+
+        // ==========================================
+        // OPTIONAL PAGE EDIT STAGE (CROP / ROTATE / ENHANCE)
+        // ==========================================
+        function renderCropCanvas() {
+            const canvas = document.getElementById('scanner-crop-canvas');
+            const raw = scannerState.rawCanvas;
+            if (!canvas || !raw) return;
+
+            const maxDim = 1100;
+            const scale = Math.min(1, maxDim / Math.max(raw.width, raw.height));
+            canvas.width = Math.round(raw.width * scale);
+            canvas.height = Math.round(raw.height * scale);
+
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(raw, 0, 0, canvas.width, canvas.height);
+
+            const pts = scannerState.cropPoints.map(p => ({ x: p.x * canvas.width, y: p.y * canvas.height }));
+
+            ctx.save();
+            ctx.fillStyle = 'rgba(2, 6, 23, 0.55)';
+            ctx.beginPath();
+            ctx.rect(0, 0, canvas.width, canvas.height);
+            ctx.moveTo(pts[0].x, pts[0].y);
+            ctx.lineTo(pts[3].x, pts[3].y);
+            ctx.lineTo(pts[2].x, pts[2].y);
+            ctx.lineTo(pts[1].x, pts[1].y);
+            ctx.closePath();
+            ctx.fill('evenodd');
+            ctx.restore();
+
+            ctx.save();
+            ctx.strokeStyle = '#34d399';
+            ctx.lineWidth = Math.max(2.5, canvas.width / 240);
+            ctx.beginPath();
+            ctx.moveTo(pts[0].x, pts[0].y);
+            ctx.lineTo(pts[1].x, pts[1].y);
+            ctx.lineTo(pts[2].x, pts[2].y);
+            ctx.lineTo(pts[3].x, pts[3].y);
+            ctx.closePath();
+            ctx.stroke();
+
+            const r = Math.max(11, canvas.width / 44);
+            pts.forEach((pt, idx) => {
+                ctx.fillStyle = idx === scannerState.draggingIdx ? '#34d399' : '#4f46e5';
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+            });
+            ctx.restore();
+        }
+
+        let cropEventsBound = false;
+        function initCropCanvasEvents() {
+            if (cropEventsBound) return;
+            cropEventsBound = true;
+            const canvas = document.getElementById('scanner-crop-canvas');
+
+            const getNormPos = (e) => {
+                const rect = canvas.getBoundingClientRect();
+                return {
+                    x: Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)),
+                    y: Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height))
+                };
+            };
+
+            canvas.addEventListener('pointerdown', (e) => {
+                if (scannerState.previewMode || !scannerState.cropPoints) return;
+                const pos = getNormPos(e);
+                let bestIdx = -1, bestDist = 0.095;
+                scannerState.cropPoints.forEach((pt, idx) => {
+                    const d = Math.hypot(pt.x - pos.x, pt.y - pos.y);
+                    if (d < bestDist) { bestDist = d; bestIdx = idx; }
+                });
+                if (bestIdx !== -1) {
+                    scannerState.draggingIdx = bestIdx;
+                    canvas.setPointerCapture(e.pointerId);
+                    renderCropCanvas();
                 }
             });
 
-            sharePdfBtn.addEventListener('click', async () => {
-                if (capturedPages.length === 0) return;
-                try {
-                    const doc = await buildPdfDocument();
-                    const name = filenameInput.value.trim().replace(/[\\/:*?"<>|]/g, '_') || 'Scanned_Document';
-                    const blob = doc.output('blob');
-                    const file = new File([blob], `${name}.pdf`, { type: 'application/pdf' });
-                    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-                        await navigator.share({ files: [file], title: name });
-                    } else {
-                        doc.save(`${name}.pdf`);
-                    }
-                } catch (err) {
-                    if (err && err.name !== 'AbortError') console.error('Share error:', err);
-                }
+            canvas.addEventListener('pointermove', (e) => {
+                if (scannerState.draggingIdx === -1) return;
+                scannerState.cropPoints[scannerState.draggingIdx] = getNormPos(e);
+                renderCropCanvas();
             });
 
-            discardAllBtn.addEventListener('click', () => {
-                if (confirm('Discard all scanned pages and start over?')) resetToStart();
-            });
-
-            // ==========================================
-            // 9. VIEW MANAGER & UTILITIES
-            // ==========================================
-            function showView(viewName) {
-                mainAppContainer.classList.remove('hidden');
-                cameraView.classList.add('hidden');
-                previewView.classList.add('hidden');
-                cropPreviewCanvas.classList.add('hidden');
-                previewImage.classList.add('hidden');
-                cameraControls.classList.add('hidden');
-                cropTopBar.classList.add('hidden');
-                reviewTopBar.classList.add('hidden');
-                cropControls.classList.add('hidden');
-                reviewControls.classList.add('hidden');
-
-                if (viewName === 'camera') {
-                    cameraView.classList.remove('hidden');
-                    cameraControls.classList.remove('hidden');
-                } else if (viewName === 'cropConfirm') {
-                    previewView.classList.remove('hidden');
-                    previewView.classList.add('flex');
-                    cropTopBar.classList.remove('hidden');
-                    cropPreviewCanvas.classList.remove('hidden');
-                    cropControls.classList.remove('hidden');
-                    cropControls.classList.add('flex');
-                } else if (viewName === 'reviewActions') {
-                    previewView.classList.remove('hidden');
-                    previewView.classList.add('flex');
-                    reviewTopBar.classList.remove('hidden');
-                    previewImage.classList.remove('hidden');
-                    reviewControls.classList.remove('hidden');
-                    reviewControls.classList.add('flex');
+            const endDrag = () => {
+                if (scannerState.draggingIdx !== -1) {
+                    scannerState.draggingIdx = -1;
+                    renderCropCanvas();
                 }
+            };
+            canvas.addEventListener('pointerup', endDrag);
+            canvas.addEventListener('pointercancel', endDrag);
+        }
+
+        function reDetectCapturedEdges() {
+            if (!scannerState.rawCanvas) return;
+            const detected = detectQuadFromCanvas(scannerState.rawCanvas);
+            if (detected) {
+                scannerState.cropPoints = detected;
+                showToast('Paper edges detected!', 'success');
+            } else {
+                scannerState.cropPoints = getFixedNormalizedQuad(scannerState.rawCanvas.width, scannerState.rawCanvas.height, scannerState.paperSize);
+                showToast('Could not isolate edge; snapped to frame.', 'error');
             }
+            if (scannerState.previewMode) renderProcessedPreview();
+            else renderCropCanvas();
+        }
 
-            function enableFallbackUI() {
-                isFallbackMode = true;
-                startBtn.classList.add('hidden');
-                retakeCropBtn.classList.add('hidden');
-                addPageBtn.classList.add('hidden');
-                addMoreFromSaveBtn.classList.add('hidden');
+        function snapCropToFixed() {
+            if (!scannerState.rawCanvas) return;
+            scannerState.cropPoints = getFixedNormalizedQuad(scannerState.rawCanvas.width, scannerState.rawCanvas.height, scannerState.paperSize);
+            if (scannerState.previewMode) renderProcessedPreview();
+            else renderCropCanvas();
+        }
 
-                fallbackStartBtn.classList.remove('hidden');
-                fallbackStartBtn.classList.add('flex');
-                fallbackRetakeCropBtn.classList.remove('hidden');
-                fallbackAddPageBtn.classList.remove('hidden');
-                fallbackAddPageBtn.classList.add('flex');
-                fallbackAddMoreFromSaveBtn.classList.remove('hidden');
-                fallbackAddMoreFromSaveBtn.classList.add('flex');
-            }
+        function snapCropToFull() {
+            scannerState.cropPoints = [
+                { x: 0.01, y: 0.01 },
+                { x: 0.99, y: 0.01 },
+                { x: 0.99, y: 0.99 },
+                { x: 0.01, y: 0.99 }
+            ];
+            if (scannerState.previewMode) renderProcessedPreview();
+            else renderCropCanvas();
+        }
 
-            cancelCameraBtn.addEventListener('click', () => {
-                stopCamera();
-                if (capturedPages.length > 0) showSaveScreen();
-                else resetToStart();
-            });
+        function rotateCapturedImage() {
+            const raw = scannerState.rawCanvas;
+            if (!raw) return;
+            const rotated = document.createElement('canvas');
+            rotated.width = raw.height;
+            rotated.height = raw.width;
+            const ctx = rotated.getContext('2d');
+            ctx.translate(rotated.width / 2, rotated.height / 2);
+            ctx.rotate(Math.PI / 2);
+            ctx.drawImage(raw, -raw.width / 2, -raw.height / 2);
+            scannerState.rawCanvas = rotated;
 
-            function resetToStart() {
-                stopCamera();
-                capturedPages = [];
-                currentScannedPage = null;
-                fullUncroppedCanvas = null;
-                editableCorners = null;
-                savedAutoCorners = null;
-                importQueue = [];
-                importTotal = 0;
-                filenameInput.value = 'Scanned_Document';
-                downloadBtnText.textContent = 'Save to PDF';
-                downloadPdfBtn.disabled = false;
+            const old = scannerState.cropPoints;
+            const rotPts = old.map(p => ({ x: 1 - p.y, y: p.x }));
+            scannerState.cropPoints = [rotPts[3], rotPts[0], rotPts[1], rotPts[2]];
 
-                mainAppContainer.classList.add('hidden');
-                saveScreen.classList.add('hidden');
-                saveScreen.classList.remove('flex');
-                startScreen.classList.remove('hidden');
-            }
+            if (scannerState.previewMode) renderProcessedPreview();
+            else renderCropCanvas();
+        }
 
-            function stopCamera() {
-                isStreaming = false;
-                targetCorners = null;
-                smoothCorners = null;
-                autoAnchorCorners = null;
-                autoStableStart = 0;
-                torchOn = false;
-                imageCapturer = null;
-                disposeProcBuffers();
+        function toggleEnhanceMenu() {
+            const menu = document.getElementById('scanner-enhance-menu');
+            if (menu) menu.classList.toggle('hidden');
+        }
 
-                if (videoTrack && typeof videoTrack.applyConstraints === 'function') {
-                    videoTrack.applyConstraints({ advanced: [{ torch: false }] }).catch(() => {});
-                }
-                if (videoStream) {
-                    videoStream.getTracks().forEach(t => t.stop());
-                    videoStream = null;
-                    videoTrack = null;
-                }
-            }
-
-            function rotateCanvas90CW(srcCanvas) {
-                const c = document.createElement('canvas');
-                c.width = srcCanvas.height;
-                c.height = srcCanvas.width;
-                const ctx = c.getContext('2d');
-                ctx.translate(c.width / 2, c.height / 2);
-                ctx.rotate(Math.PI / 2);
-                ctx.drawImage(srcCanvas, -srcCanvas.width / 2, -srcCanvas.height / 2);
-                return c;
-            }
-
-            function orderCorners(pts) {
-                const copy = pts.map(p => ({ x: p.x, y: p.y }));
-                copy.sort((a, b) => (a.x + a.y) - (b.x + b.y));
-                const tl = copy[0];
-                const br = copy[3];
-                const rem = [copy[1], copy[2]].sort((a, b) => (a.y - a.x) - (b.y - b.x));
-                return [tl, rem[0], br, rem[1]];
+        document.addEventListener('click', (e) => {
+            const wrapper = document.getElementById('scanner-enhance-wrapper');
+            const menu = document.getElementById('scanner-enhance-menu');
+            if (wrapper && menu && !wrapper.contains(e.target)) {
+                menu.classList.add('hidden');
             }
         });
+
+        function setEditFilter(filterName) {
+            scannerState.filter = filterName;
+            updateFilterButtonsUI();
+            const menu = document.getElementById('scanner-enhance-menu');
+            if (menu) menu.classList.add('hidden');
+
+            if (!scannerState.previewMode) {
+                scannerState.previewMode = true;
+                document.getElementById('scanner-crop-canvas').classList.add('hidden');
+                document.getElementById('scanner-preview-canvas').classList.remove('hidden');
+                document.getElementById('preview-toggle-label').textContent = 'Adjust Corners';
+            }
+            renderProcessedPreview();
+        }
+
+        function updateFilterButtonsUI() {
+            const labelEl = document.getElementById('enhance-btn-label');
+            const toggleBtn = document.getElementById('btn-enhance-toggle');
+            if (labelEl && toggleBtn) {
+                if (scannerState.filter === 'auto') {
+                    labelEl.textContent = 'Enhance: Magic Color';
+                    toggleBtn.className = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-indigo-600 hover:bg-indigo-500 text-white border border-indigo-400 transition flex items-center gap-1.5';
+                } else if (scannerState.filter === 'bw') {
+                    labelEl.textContent = 'Enhance: Crisp B&W';
+                    toggleBtn.className = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-indigo-600 hover:bg-indigo-500 text-white border border-indigo-400 transition flex items-center gap-1.5';
+                } else {
+                    labelEl.textContent = 'Enhance (Optional)';
+                    toggleBtn.className = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 transition flex items-center gap-1.5';
+                }
+            }
+
+            document.querySelectorAll('.scan-filter-btn').forEach(btn => {
+                const f = btn.getAttribute('data-filter');
+                if (f === scannerState.filter) {
+                    btn.className = 'scan-filter-btn w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-indigo-600 text-white flex items-center justify-between';
+                } else {
+                    btn.className = 'scan-filter-btn w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-slate-300 hover:bg-slate-800 flex items-center justify-between';
+                }
+            });
+        }
+
+        function toggleProcessedPreview() {
+            scannerState.previewMode = !scannerState.previewMode;
+            const cropC = document.getElementById('scanner-crop-canvas');
+            const prevC = document.getElementById('scanner-preview-canvas');
+            const lbl = document.getElementById('preview-toggle-label');
+            if (scannerState.previewMode) {
+                cropC.classList.add('hidden');
+                prevC.classList.remove('hidden');
+                lbl.textContent = 'Adjust Corners';
+                renderProcessedPreview();
+            } else {
+                prevC.classList.add('hidden');
+                cropC.classList.remove('hidden');
+                lbl.textContent = 'Preview Result';
+                renderCropCanvas();
+            }
+        }
+
+        function renderProcessedPreview() {
+            const out = buildWarpedFilteredCanvas(scannerState.rawCanvas, scannerState.cropPoints, scannerState.filter, 'preview');
+            const prevC = document.getElementById('scanner-preview-canvas');
+            prevC.width = out.width;
+            prevC.height = out.height;
+            prevC.getContext('2d').drawImage(out, 0, 0);
+        }
+
+        // ==========================================
+        // PERSPECTIVE HOMOGRAPHY + BILINEAR WARP + ENHANCEMENT
+        // ==========================================
+        function solveHomography(srcPts, dstPts) {
+            const A = [];
+            const b = [];
+            for (let i = 0; i < 4; i++) {
+                const sx = srcPts[i].x, sy = srcPts[i].y;
+                const dx = dstPts[i].x, dy = dstPts[i].y;
+                A.push([dx, dy, 1, 0, 0, 0, -sx * dx, -sx * dy]); b.push(sx);
+                A.push([0, 0, 0, dx, dy, 1, -sy * dx, -sy * dy]); b.push(sy);
+            }
+            const n = 8;
+            for (let i = 0; i < n; i++) {
+                let maxRow = i;
+                for (let k = i + 1; k < n; k++) {
+                    if (Math.abs(A[k][i]) > Math.abs(A[maxRow][i])) maxRow = k;
+                }
+                [A[i], A[maxRow]] = [A[maxRow], A[i]];
+                [b[i], b[maxRow]] = [b[maxRow], b[i]];
+
+                const pivot = A[i][i] || 1e-10;
+                for (let j = i; j < n; j++) A[i][j] /= pivot;
+                b[i] /= pivot;
+
+                for (let k = 0; k < n; k++) {
+                    if (k === i) continue;
+                    const factor = A[k][i];
+                    for (let j = i; j < n; j++) A[k][j] -= factor * A[i][j];
+                    b[k] -= factor * b[i];
+                }
+            }
+            return b;
+        }
+
+        function buildWarpedFilteredCanvas(rawCanvas, normPts, filterMode, mode = 'export') {
+            const sw = rawCanvas.width;
+            const sh = rawCanvas.height;
+            const srcPts = normPts.map(p => ({ x: p.x * sw, y: p.y * sh }));
+
+            const topW = Math.hypot(srcPts[1].x - srcPts[0].x, srcPts[1].y - srcPts[0].y);
+            const botW = Math.hypot(srcPts[2].x - srcPts[3].x, srcPts[2].y - srcPts[3].y);
+            const leftH = Math.hypot(srcPts[3].x - srcPts[0].x, srcPts[3].y - srcPts[0].y);
+            const rightH = Math.hypot(srcPts[2].x - srcPts[1].x, srcPts[2].y - srcPts[1].y);
+
+            const avgW = (topW + botW) / 2;
+            const avgH = (leftH + rightH) / 2;
+            let aspect = avgW / Math.max(1, avgH);
+
+            if (scannerState.paperSize !== 'FREE' && SCANNER_RATIOS[scannerState.paperSize]) {
+                const fixedRatio = SCANNER_RATIOS[scannerState.paperSize];
+                aspect = avgW > avgH ? (1 / fixedRatio) : fixedRatio;
+            }
+
+            const longEdge = mode === 'preview'
+                ? 1100
+                : (scannerState.quality === 'ultra' ? 2800 : 2100);
+
+            let outW, outH;
+            if (aspect >= 1) {
+                outW = longEdge;
+                outH = Math.max(100, Math.round(longEdge / aspect));
+            } else {
+                outH = longEdge;
+                outW = Math.max(100, Math.round(longEdge * aspect));
+            }
+
+            const dstPts = [
+                { x: 0, y: 0 },
+                { x: outW - 1, y: 0 },
+                { x: outW - 1, y: outH - 1 },
+                { x: 0, y: outH - 1 }
+            ];
+
+            const h = solveHomography(srcPts, dstPts);
+            const srcCtx = rawCanvas.getContext('2d', { willReadFrequently: true });
+            const srcData = srcCtx.getImageData(0, 0, sw, sh).data;
+
+            const outCanvas = document.createElement('canvas');
+            outCanvas.width = outW;
+            outCanvas.height = outH;
+            const outCtx = outCanvas.getContext('2d', { willReadFrequently: true });
+            const outImg = outCtx.createImageData(outW, outH);
+            const dstData = outImg.data;
+
+            for (let y = 0; y < outH; y++) {
+                const rowBase = y * outW * 4;
+                for (let x = 0; x < outW; x++) {
+                    const denom = h[6] * x + h[7] * y + 1;
+                    const sx = (h[0] * x + h[1] * y + h[2]) / denom;
+                    const sy = (h[3] * x + h[4] * y + h[5]) / denom;
+
+                    const x0 = Math.max(0, Math.min(sw - 2, sx | 0));
+                    const y0 = Math.max(0, Math.min(sh - 2, sy | 0));
+                    const fx = Math.max(0, Math.min(1, sx - x0));
+                    const fy = Math.max(0, Math.min(1, sy - y0));
+
+                    const i00 = (y0 * sw + x0) * 4;
+                    const i10 = i00 + 4;
+                    const i01 = i00 + sw * 4;
+                    const i11 = i01 + 4;
+
+                    const w00 = (1 - fx) * (1 - fy);
+                    const w10 = fx * (1 - fy);
+                    const w01 = (1 - fx) * fy;
+                    const w11 = fx * fy;
+
+                    const di = rowBase + x * 4;
+                    dstData[di]     = srcData[i00]     * w00 + srcData[i10]     * w10 + srcData[i01]     * w01 + srcData[i11]     * w11;
+                    dstData[di + 1] = srcData[i00 + 1] * w00 + srcData[i10 + 1] * w10 + srcData[i01 + 1] * w01 + srcData[i11 + 1] * w11;
+                    dstData[di + 2] = srcData[i00 + 2] * w00 + srcData[i10 + 2] * w10 + srcData[i01 + 2] * w01 + srcData[i11 + 2] * w11;
+                    dstData[di + 3] = 255;
+                }
+            }
+
+            if (filterMode !== 'original') {
+                applyDocumentEnhancement(dstData, outW, outH, filterMode);
+            }
+
+            outCtx.putImageData(outImg, 0, 0);
+            return outCanvas;
+        }
+
+        // Fast O(W*H) Integral-Image Illumination Normalization & Document Filter
+        function applyDocumentEnhancement(data, w, h, filterMode) {
+            const n = w * h;
+            const lum = new Uint8Array(n);
+            for (let i = 0, p = 0; i < data.length; i += 4, p++) {
+                lum[p] = (data[i] * 77 + data[i + 1] * 150 + data[i + 2] * 29) >> 8;
+            }
+
+            const stride = w + 1;
+            const integral = new Float64Array((w + 1) * (h + 1));
+            for (let y = 1; y <= h; y++) {
+                let rowSum = 0;
+                const yOff = y * stride;
+                const prevOff = (y - 1) * stride;
+                const lumOff = (y - 1) * w;
+                for (let x = 1; x <= w; x++) {
+                    rowSum += lum[lumOff + x - 1];
+                    integral[yOff + x] = integral[prevOff + x] + rowSum;
+                }
+            }
+
+            const radius = Math.max(18, Math.round(Math.min(w, h) * 0.04));
+
+            for (let y = 0; y < h; y++) {
+                const y1 = Math.max(0, y - radius);
+                const y2 = Math.min(h - 1, y + radius);
+                const r1 = y1 * stride;
+                const r2 = (y2 + 1) * stride;
+                const rowAreaY = y2 - y1 + 1;
+
+                for (let x = 0; x < w; x++) {
+                    const x1 = Math.max(0, x - radius);
+                    const x2 = Math.min(w - 1, x + radius);
+                    const count = (x2 - x1 + 1) * rowAreaY;
+                    const localMean = (integral[r2 + x2 + 1] - integral[r1 + x2 + 1] - integral[r2 + x1] + integral[r1 + x1]) / count;
+
+                    const p = y * w + x;
+                    const i = p * 4;
+
+                    if (filterMode === 'bw') {
+                        const v = lum[p] < localMean * 0.88 ? 0 : 255;
+                        data[i] = data[i + 1] = data[i + 2] = v;
+                    } else {
+                        const gain = 248 / Math.max(45, localMean);
+                        let r = data[i] * gain;
+                        let g = data[i + 1] * gain;
+                        let b = data[i + 2] * gain;
+
+                        const lOut = (r * 0.299 + g * 0.587 + b * 0.114);
+                        if (lOut > 218) {
+                            r = g = b = 255;
+                        } else if (lOut < 165) {
+                            r = Math.max(0, (r - 128) * 1.25 + 115);
+                            g = Math.max(0, (g - 128) * 1.25 + 115);
+                            b = Math.max(0, (b - 128) * 1.25 + 115);
+                        }
+                        data[i]     = Math.max(0, Math.min(255, r));
+                        data[i + 1] = Math.max(0, Math.min(255, g));
+                        data[i + 2] = Math.max(0, Math.min(255, b));
+                    }
+                }
+            }
+        }
+
+        // ==========================================
+        // PAGE LIST SIDEBAR & MANAGEMENT
+        // ==========================================
+        function commitPendingPageEditIfAny() {
+            if (scannerState.editingPageIdx < 0 || !scannerState.rawCanvas || !scannerState.cropPoints) return;
+            const finalCanvas = buildWarpedFilteredCanvas(
+                scannerState.rawCanvas,
+                scannerState.cropPoints,
+                scannerState.filter,
+                'export'
+            );
+            const jpegQuality = scannerState.quality === 'ultra' ? 0.94 : 0.86;
+            const dataUrl = finalCanvas.toDataURL('image/jpeg', jpegQuality);
+
+            scannerState.pages[scannerState.editingPageIdx] = {
+                dataUrl,
+                rawCanvas: scannerState.rawCanvas,
+                cropPoints: scannerState.cropPoints.map(p => ({ ...p })),
+                filter: scannerState.filter,
+                width: finalCanvas.width,
+                height: finalCanvas.height
+            };
+        }
+
+        async function saveEditedPage() {
+            commitPendingPageEditIfAny();
+            updatePagesSidebarUI(false);
+            showToast('Page changes saved!', 'success');
+            await goToLiveCamera();
+        }
+
+        function loadPageForEditing(idx) {
+            const pg = scannerState.pages[idx];
+            if (!pg) return;
+            stopCameraStream();
+            scannerState.editingPageIdx = idx;
+            scannerState.rawCanvas = pg.rawCanvas;
+            scannerState.cropPoints = pg.cropPoints.map(p => ({ ...p }));
+            scannerState.filter = pg.filter || 'original';
+            scannerState.previewMode = true;
+            updateFilterButtonsUI();
+            updatePagesSidebarUI(false);
+
+            const menu = document.getElementById('scanner-enhance-menu');
+            if (menu) menu.classList.add('hidden');
+
+            document.getElementById('scanner-live-stage').classList.add('hidden');
+            document.getElementById('scanner-live-stage').classList.remove('flex');
+            document.getElementById('scanner-edit-stage').classList.remove('hidden');
+            document.getElementById('scanner-edit-stage').classList.add('flex');
+            document.getElementById('scanner-crop-canvas').classList.add('hidden');
+            document.getElementById('scanner-preview-canvas').classList.remove('hidden');
+            document.getElementById('preview-toggle-label').textContent = 'Adjust Corners';
+
+            const prevC = document.getElementById('scanner-preview-canvas');
+            const img = new Image();
+            img.onload = () => {
+                prevC.width = img.width;
+                prevC.height = img.height;
+                prevC.getContext('2d').drawImage(img, 0, 0);
+            };
+            img.src = pg.dataUrl;
+        }
+
+        function updatePagesSidebarUI(scrollToEnd = false) {
+            const count = scannerState.pages.length;
+            const stripCount = document.getElementById('strip-page-count');
+            const strip = document.getElementById('scanner-pages-strip');
+            const btnDownload = document.getElementById('btn-sidebar-download');
+            const btnShare = document.getElementById('btn-sidebar-share');
+            const btnClear = document.getElementById('btn-clear-all');
+
+            if (stripCount) stripCount.textContent = count;
+            if (btnDownload) btnDownload.classList.toggle('opacity-50', count === 0);
+            if (btnShare) btnShare.classList.toggle('opacity-50', count === 0);
+            if (btnClear) btnClear.classList.toggle('hidden', count === 0);
+
+            if (!strip) return;
+
+            if (count === 0) {
+                strip.innerHTML = `
+                    <div class="flex-1 flex flex-col items-center justify-center text-center px-3 py-5 md:py-8 text-slate-500 border-2 border-dashed border-slate-800 rounded-xl w-full">
+                        <i class="fa-regular fa-file-image text-xl md:text-2xl mb-1.5 text-slate-600"></i>
+                        <p class="text-[11px] font-semibold text-slate-400">No pages scanned yet</p>
+                        <p class="text-[10px] text-slate-500 mt-0.5">Tap Capture to add Page 1</p>
+                    </div>
+                `;
+                return;
+            }
+
+            strip.innerHTML = scannerState.pages.map((pg, idx) => {
+                const filterBadge = pg.filter === 'auto'
+                    ? '<span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-indigo-600/90 text-white">Magic Color</span>'
+                    : (pg.filter === 'bw'
+                        ? '<span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-slate-700 text-white">B&amp;W</span>'
+                        : '');
+
+                return `
+                <div class="relative shrink-0 w-32 md:w-full bg-slate-800 rounded-xl border ${scannerState.editingPageIdx === idx ? 'border-indigo-400 ring-2 ring-indigo-500' : 'border-slate-700'} overflow-hidden">
+                    <div class="relative bg-slate-950">
+                        <img src="${pg.dataUrl}" onclick="loadPageForEditing(${idx})" class="w-full h-24 md:h-40 object-contain cursor-pointer" alt="Page ${idx + 1}">
+                        <span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-slate-900/90 text-white border border-slate-700">Page ${idx + 1}</span>
+                        <button type="button" onclick="deleteScannedPage(${idx})" class="absolute top-1.5 right-1.5 w-6 h-6 rounded-md bg-rose-600/90 hover:bg-rose-500 text-white text-[10px] flex items-center justify-center shadow" title="Remove Page">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>
+                        ${filterBadge ? `<div class="absolute bottom-1.5 left-1.5">${filterBadge}</div>` : ''}
+                    </div>
+                    <div class="flex items-center justify-between bg-slate-950 px-1.5 md:px-2 py-1 md:py-1.5 border-t border-slate-800">
+                        <button type="button" onclick="moveScannedPage(${idx}, -1)" class="text-[11px] text-slate-300 hover:text-white px-1 ${idx === 0 ? 'opacity-30 pointer-events-none' : ''}" title="Move Earlier"><i class="fa-solid fa-chevron-left md:hidden"></i><i class="fa-solid fa-chevron-up hidden md:inline"></i></button>
+                        <button type="button" onclick="loadPageForEditing(${idx})" class="text-[10px] md:text-[11px] text-indigo-300 hover:text-white font-bold truncate">Edit</button>
+                        <button type="button" onclick="moveScannedPage(${idx}, 1)" class="text-[11px] text-slate-300 hover:text-white px-1 ${idx === count - 1 ? 'opacity-30 pointer-events-none' : ''}" title="Move Later"><i class="fa-solid fa-chevron-right md:hidden"></i><i class="fa-solid fa-chevron-down hidden md:inline"></i></button>
+                    </div>
+                </div>
+                `;
+            }).join('');
+
+            if (scrollToEnd) {
+                strip.scrollTop = strip.scrollHeight;
+                strip.scrollLeft = strip.scrollWidth;
+            }
+        }
+
+        function deleteScannedPage(idx) {
+            scannerState.pages.splice(idx, 1);
+            if (scannerState.editingPageIdx === idx) {
+                scannerState.editingPageIdx = -1;
+                updatePagesSidebarUI(false);
+                goToLiveCamera();
+                return;
+            }
+            if (scannerState.editingPageIdx > idx) {
+                scannerState.editingPageIdx--;
+            }
+            updatePagesSidebarUI(false);
+        }
+
+        function moveScannedPage(idx, dir) {
+            const target = idx + dir;
+            if (target < 0 || target >= scannerState.pages.length) return;
+            const tmp = scannerState.pages[idx];
+            scannerState.pages[idx] = scannerState.pages[target];
+            scannerState.pages[target] = tmp;
+
+            if (scannerState.editingPageIdx === idx) scannerState.editingPageIdx = target;
+            else if (scannerState.editingPageIdx === target) scannerState.editingPageIdx = idx;
+
+            updatePagesSidebarUI(false);
+        }
+
+        function clearAllPages() {
+            if (!scannerState.pages.length) return;
+            if (!confirm('Clear all scanned pages?')) return;
+            scannerState.pages = [];
+            scannerState.editingPageIdx = -1;
+            updatePagesSidebarUI(false);
+            goToLiveCamera();
+            showToast('All pages cleared.', 'success');
+        }
+
+        // ==========================================
+        // MULTI-PAGE HD PDF EXPORT & SHARE
+        // ==========================================
+        function getCleanPdfFilename() {
+            const raw = (document.getElementById('pdf-filename-input')?.value || '').trim().replace(/[\\/:*?"<>|]/g, '_');
+            return `${raw || `Scan_${new Date().toISOString().slice(0, 10)}`}.pdf`;
+        }
+
+        function buildMultiPagePdfBlob() {
+            if (!window.jspdf || !window.jspdf.jsPDF) {
+                throw new Error('PDF library failed to load. Please refresh the page.');
+            }
+            const { jsPDF } = window.jspdf;
+            let pdf = null;
+
+            const baseDims = PDF_DIMENSIONS_MM[scannerState.paperSize] || PDF_DIMENSIONS_MM.A4;
+
+            scannerState.pages.forEach((pg, idx) => {
+                const isLandscape = pg.width > pg.height;
+                const pageW = isLandscape ? baseDims.h : baseDims.w;
+                const pageH = isLandscape ? baseDims.w : baseDims.h;
+                const orientation = isLandscape ? 'l' : 'p';
+
+                if (idx === 0) {
+                    pdf = new jsPDF({ orientation, unit: 'mm', format: [pageW, pageH], compress: true });
+                } else {
+                    pdf.addPage([pageW, pageH], orientation);
+                }
+
+                // Fit proportionally inside page without stretching
+                const imgRatio = pg.width / pg.height;
+                const pageRatio = pageW / pageH;
+                let drawW = pageW, drawH = pageH, offX = 0, offY = 0;
+                if (imgRatio > pageRatio) {
+                    drawH = pageW / imgRatio;
+                    offY = (pageH - drawH) / 2;
+                } else {
+                    drawW = pageH * imgRatio;
+                    offX = (pageW - drawW) / 2;
+                }
+
+                pdf.addImage(pg.dataUrl, 'JPEG', offX, offY, drawW, drawH, undefined, 'FAST');
+            });
+
+            return pdf.output('blob');
+        }
+
+        function downloadCurrentScannedPdf() {
+            commitPendingPageEditIfAny();
+            updatePagesSidebarUI(false);
+            if (scannerState.pages.length === 0) return showToast('Scan at least one page first.', 'error');
+            try {
+                const blob = buildMultiPagePdfBlob();
+                const filename = getCleanPdfFilename();
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                showToast(`Downloaded ${filename} (${scannerState.pages.length} page${scannerState.pages.length > 1 ? 's' : ''})!`, 'success');
+            } catch (e) {
+                showToast(e.message, 'error');
+            }
+        }
+
+        async function shareCurrentScannedPdf() {
+            commitPendingPageEditIfAny();
+            updatePagesSidebarUI(false);
+            if (scannerState.pages.length === 0) return showToast('Scan at least one page first.', 'error');
+            try {
+                const blob = buildMultiPagePdfBlob();
+                const filename = getCleanPdfFilename();
+                const file = new File([blob], filename, { type: 'application/pdf' });
+                if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                    await navigator.share({ files: [file], title: filename });
+                } else {
+                    downloadCurrentScannedPdf();
+                }
+            } catch (e) {
+                if (e && e.name !== 'AbortError') showToast(e.message || 'Share failed.', 'error');
+            }
+        }
     </script>
 </body>
 </html>
