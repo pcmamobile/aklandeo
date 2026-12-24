@@ -3,7 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>CameraPDF — HD Document Scanner</title>
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#020617">
+    <title>CameraPDF — Mobile Scanner</title>
 
     <!-- Tailwind CSS & FontAwesome -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -14,262 +17,369 @@
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
-        body {
+        html, body {
             font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            height: 100dvh;
+            width: 100%;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background: #020617;
+            overscroll-behavior: none;
+            -webkit-tap-highlight-color: transparent;
             -webkit-font-smoothing: antialiased;
         }
 
+        .safe-top { padding-top: max(0.65rem, env(safe-area-inset-top)); }
+        .safe-bottom { padding-bottom: max(0.85rem, env(safe-area-inset-bottom)); }
+
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        @keyframes shutter-flash {
+            0% { opacity: 0.85; }
+            100% { opacity: 0; }
+        }
+        .animate-shutter-flash { animation: shutter-flash 180ms ease-out forwards; }
+
+        @keyframes focus-pop {
+            0% { opacity: 1; transform: translate(-50%, -50%) scale(1.3); }
+            35% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+            100% { opacity: 0; transform: translate(-50%, -50%) scale(0.95); }
+        }
+        .animate-focus-pop { animation: focus-pop 850ms ease-out forwards; }
+
+        .auto-ring-circle {
+            transition: stroke-dashoffset 80ms linear;
+            transform: rotate(-90deg);
+            transform-origin: 50% 50%;
+        }
     </style>
 </head>
-<body class="bg-slate-950 text-white fixed inset-0 overflow-hidden select-none flex flex-col">
+<body class="text-white select-none">
 
-    <!-- Hidden File Inputs (Gallery Multi-Import & Native Camera Fallback) -->
+    <!-- Hidden File Inputs (Gallery Import & Native Camera Fallback) -->
     <input type="file" id="gallery-import-input" accept="image/*" multiple class="hidden" onchange="handleGalleryImport(event)">
     <input type="file" id="native-camera-input" accept="image/*" capture="environment" class="hidden" onchange="handleGalleryImport(event)">
 
-    <!-- TOAST NOTIFICATIONS -->
-    <div id="toast-container" class="fixed bottom-4 right-4 z-[9999] flex flex-col gap-2 pointer-events-none"></div>
+    <!-- TOP TOAST CONTAINER (Stays clear of thumb controls) -->
+    <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-[9999] flex flex-col items-center gap-2 pointer-events-none w-[90%] max-w-xs"></div>
 
-    <!-- VIBRANT SCANNER HEADER -->
-    <header class="px-3 md:px-5 py-2.5 bg-gradient-to-r from-indigo-700 via-violet-700 to-fuchsia-700 flex items-center justify-between gap-2 shrink-0 shadow-md z-30">
-        <div class="flex items-center gap-2.5 min-w-0">
-            <div class="w-8 h-8 md:w-9 md:h-9 rounded-lg bg-white/20 flex items-center justify-center text-white shrink-0 border border-white/20">
-                <i class="fa-solid fa-expand"></i>
-            </div>
-            <div class="min-w-0">
-                <h1 class="text-sm md:text-base font-extrabold tracking-tight text-white leading-tight truncate">CameraPDF — HD Document Scanner</h1>
-                <p class="text-[11px] text-indigo-100 truncate hidden sm:block">Place white bond paper on dark/black surface • Captures in Original Colors</p>
-            </div>
-        </div>
+    <!-- ========================================== -->
+    <!-- SCREEN 1: FULL-SCREEN MOBILE LIVE CAMERA   -->
+    <!-- ========================================== -->
+    <div id="screen-camera" class="fixed inset-0 flex flex-col bg-black z-10">
 
-        <div class="flex items-center gap-1.5 shrink-0">
-            <button type="button" id="btn-scanner-quality" onclick="toggleScannerQuality()" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-white/15 hover:bg-white/25 border border-white/25 text-white transition flex items-center gap-1" title="Toggle Scan Resolution">
-                <i class="fa-solid fa-wand-magic-sparkles text-amber-300"></i>
-                <span id="scanner-quality-label">HD (Fast)</span>
-            </button>
-            <button type="button" onclick="document.getElementById('gallery-import-input').click()" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-white/15 hover:bg-white/25 border border-white/25 text-white transition flex items-center gap-1.5" title="Import Photos from Device">
-                <i class="fa-regular fa-images text-sky-200"></i>
-                <span class="hidden sm:inline">Import</span>
-            </button>
-        </div>
-    </header>
+        <!-- Full-Screen Video & Real-Time Edge Overlay -->
+        <div id="camera-viewport" class="relative flex-1 w-full h-full overflow-hidden bg-black">
+            <video id="scanner-video" autoplay playsinline webkit-playsinline muted class="absolute inset-0 w-full h-full object-contain"></video>
+            <canvas id="scanner-live-overlay" class="absolute inset-0 w-full h-full pointer-events-none z-10"></canvas>
 
-    <!-- FIXED SPLIT WORKSPACE: LEFT VERTICAL PAGES SIDEBAR (BOTTOM ON MOBILE) + RIGHT SCANNER VIEW -->
-    <main class="flex-1 flex flex-col-reverse md:flex-row min-h-0 overflow-hidden">
-
-        <!-- PAGES SIDEBAR (Left on Tablet/Desktop, Bottom on Mobile) -->
-        <aside id="scanner-pages-sidebar" class="w-full md:w-64 shrink-0 bg-slate-900 border-t md:border-t-0 md:border-r border-indigo-500/30 flex flex-col max-h-[38vh] md:max-h-none md:h-full overflow-hidden">
-            <div class="px-3 py-2 border-b border-slate-800 flex items-center justify-between gap-2 shrink-0">
-                <span class="text-xs font-bold text-indigo-200 flex items-center gap-1.5">
-                    <i class="fa-solid fa-images text-fuchsia-400"></i>
-                    Pages (<span id="strip-page-count">0</span>)
-                </span>
-                <div class="flex items-center gap-1.5">
-                    <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 border border-slate-700">Original</span>
-                    <button type="button" id="btn-clear-all" onclick="clearAllPages()" class="hidden px-2 py-0.5 rounded text-[10px] font-bold bg-rose-600/20 hover:bg-rose-600/40 text-rose-300 border border-rose-500/30 transition" title="Clear All Pages">
-                        Clear
-                    </button>
-                </div>
+            <!-- Tap-to-Focus Reticle -->
+            <div id="focus-reticle" class="hidden absolute w-16 h-16 rounded-2xl border-2 border-emerald-400 shadow-[0_0_16px_rgba(52,211,153,0.75)] pointer-events-none z-20 flex items-center justify-center">
+                <div class="w-1.5 h-1.5 rounded-full bg-emerald-400"></div>
             </div>
 
-            <!-- Scrollable Thumbnails (Horizontal on Mobile, Vertical on Desktop) -->
-            <div id="scanner-pages-strip" class="flex-1 overflow-x-auto md:overflow-x-hidden md:overflow-y-auto p-2.5 flex flex-row md:flex-col gap-2.5 no-scrollbar"></div>
+            <!-- Shutter Flash -->
+            <div id="scanner-shutter-flash" class="hidden absolute inset-0 bg-white pointer-events-none z-30"></div>
 
-            <!-- PDF Name + Download & Share Actions -->
-            <div class="p-2.5 border-t border-slate-800 bg-slate-950/70 flex flex-col gap-2 shrink-0">
-                <div class="flex items-center bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 focus-within:border-indigo-400 transition">
-                    <i class="fa-regular fa-file-pdf text-rose-400 text-xs mr-1.5"></i>
-                    <input type="text" id="pdf-filename-input" class="w-full bg-transparent text-xs font-semibold text-white outline-none placeholder-slate-500" placeholder="Document name">
-                    <span class="text-[11px] font-semibold text-slate-400 ml-1">.pdf</span>
-                </div>
+            <!-- Top Gradient Scrim -->
+            <div class="absolute top-0 inset-x-0 h-36 bg-gradient-to-b from-black/85 via-black/45 to-transparent pointer-events-none z-20"></div>
 
-                <div class="flex gap-1.5">
-                    <button type="button" id="btn-sidebar-share" onclick="shareCurrentScannedPdf()" class="hidden px-3 py-2 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 transition flex items-center justify-center gap-1.5 opacity-50 shrink-0" title="Share PDF">
-                        <i class="fa-solid fa-share-nodes text-sky-400"></i>
-                        <span>Share</span>
-                    </button>
-                    <button type="button" id="btn-sidebar-download" onclick="downloadCurrentScannedPdf()" class="flex-1 px-3 py-2 rounded-lg text-xs font-bold bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 hover:brightness-110 text-white shadow-lg transition flex items-center justify-center gap-1.5 opacity-50">
-                        <i class="fa-solid fa-download"></i>
-                        <span>Download PDF</span>
-                    </button>
-                </div>
-            </div>
-        </aside>
-
-        <!-- RIGHT WORKSPACE: LIVE CAMERA / OPTIONAL PAGE EDIT -->
-        <section class="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden bg-black">
-
-            <!-- STAGE 1: LIVE CAMERA VIEW -->
-            <div id="scanner-live-stage" class="flex-1 flex flex-col min-h-0 relative bg-black">
-                <!-- Top Camera Controls -->
-                <div class="p-2 md:p-2.5 bg-slate-900/95 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 z-10 shrink-0">
-                    <div class="flex items-center gap-1.5 flex-wrap">
-                        <!-- Auto vs Fixed Toggle -->
-                        <div class="inline-flex rounded-lg bg-slate-800 p-0.5 border border-slate-700">
-                            <button type="button" id="mode-btn-auto" onclick="setScannerDetectMode('auto')" class="px-2.5 py-1 rounded-md text-[11px] font-bold bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow transition">
-                                <i class="fa-solid fa-bullseye mr-1"></i>Auto Edge
-                            </button>
-                            <button type="button" id="mode-btn-fixed" onclick="setScannerDetectMode('fixed')" class="px-2.5 py-1 rounded-md text-[11px] font-bold text-slate-300 hover:text-white transition">
-                                <i class="fa-solid fa-vector-square mr-1"></i>Fixed Frame
-                            </button>
+            <!-- Floating Top Mobile HUD -->
+            <div class="absolute top-0 inset-x-0 z-30 px-3 safe-top flex flex-col gap-2">
+                <!-- Row 1: Brand + Quality + Lens + Flash -->
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-600 flex items-center justify-center text-xs shadow">
+                            <i class="fa-solid fa-expand"></i>
                         </div>
-
-                        <!-- Paper Size / Frame Ratio -->
-                        <select id="scanner-paper-size" onchange="onPaperSizeChange()" class="bg-slate-800 border border-slate-700 text-white text-[11px] font-semibold rounded-lg px-2 py-1 outline-none focus:border-indigo-400">
-                            <option value="A4">A4 (210×297mm)</option>
-                            <option value="LETTER">Letter (8.5×11")</option>
-                            <option value="LEGAL">Long / Legal (8.5×13")</option>
-                            <option value="FREE">Adjustable / Auto Ratio</option>
-                        </select>
+                        <span class="text-sm font-extrabold tracking-tight text-white">CameraPDF</span>
                     </div>
 
                     <div class="flex items-center gap-1.5">
-                        <select id="scanner-camera-select" onchange="startCameraStream(this.value)" class="hidden bg-slate-800 border border-slate-700 text-white text-[11px] font-semibold rounded-lg px-2 py-1 max-w-[170px] outline-none"></select>
-                        <button type="button" id="btn-scanner-torch" onclick="toggleScannerTorch()" class="hidden px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-800 border border-slate-700 text-amber-300 hover:bg-slate-700 transition">
-                            <i class="fa-solid fa-bolt"></i> Flash
+                        <button type="button" id="btn-auto-capture" onclick="toggleAutoCapture()" class="px-2.5 py-1.5 rounded-full text-[11px] font-bold bg-black/50 backdrop-blur-md border border-white/20 text-slate-200 active:scale-95 transition flex items-center gap-1" title="Toggle Auto-Capture">
+                            <i class="fa-solid fa-bolt-auto text-[10px]"></i>
+                            <span id="auto-capture-label">AUTO OFF</span>
+                        </button>
+                        <button type="button" id="btn-scanner-quality" onclick="toggleScannerQuality()" class="px-2.5 py-1.5 rounded-full text-[11px] font-bold bg-black/50 backdrop-blur-md border border-white/20 text-white active:scale-95 transition flex items-center gap-1">
+                            <i class="fa-solid fa-wand-magic-sparkles text-amber-300 text-[10px]"></i>
+                            <span id="scanner-quality-label">HD</span>
+                        </button>
+                        <button type="button" id="btn-switch-camera" onclick="cycleCameraLens()" class="hidden w-8 h-8 rounded-full bg-black/50 backdrop-blur-md border border-white/20 text-white active:scale-90 transition flex items-center justify-center" title="Switch Camera Lens">
+                            <i class="fa-solid fa-camera-rotate text-xs"></i>
+                        </button>
+                        <button type="button" id="btn-scanner-torch" onclick="toggleScannerTorch()" class="hidden w-8 h-8 rounded-full bg-black/50 backdrop-blur-md border border-white/20 text-amber-300 active:scale-90 transition flex items-center justify-center" title="Toggle Flash">
+                            <i class="fa-solid fa-bolt text-xs"></i>
                         </button>
                     </div>
                 </div>
 
-                <!-- Live Video + Real-Time Edge Overlay -->
-                <div class="flex-1 relative flex items-center justify-center overflow-hidden bg-black">
-                    <video id="scanner-video" autoplay playsinline webkit-playsinline muted class="w-full h-full object-contain"></video>
-                    <canvas id="scanner-live-overlay" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
-                    <div id="scanner-shutter-flash" class="hidden absolute inset-0 bg-white/80 pointer-events-none z-20"></div>
+                <!-- Row 2: Auto Edge / Fixed Toggle + Paper Size -->
+                <div class="flex items-center justify-between gap-2">
+                    <div class="inline-flex rounded-full bg-black/55 backdrop-blur-md p-0.5 border border-white/15">
+                        <button type="button" id="mode-btn-auto" onclick="setScannerDetectMode('auto')" class="px-3 py-1 rounded-full text-[11px] font-bold bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow transition">
+                            Auto Edge
+                        </button>
+                        <button type="button" id="mode-btn-fixed" onclick="setScannerDetectMode('fixed')" class="px-3 py-1 rounded-full text-[11px] font-bold text-slate-300 transition">
+                            Fixed
+                        </button>
+                    </div>
 
-                    <div id="scanner-status-pill" class="absolute top-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full text-[11px] font-bold bg-slate-900/85 border border-white/20 text-emerald-300 backdrop-blur-sm pointer-events-none flex items-center gap-1.5 max-w-[90%]">
+                    <select id="scanner-paper-size" onchange="onPaperSizeChange()" class="bg-black/55 backdrop-blur-md border border-white/15 text-white text-[11px] font-bold rounded-full px-3 py-1 outline-none">
+                        <option value="A4" class="bg-slate-900">A4</option>
+                        <option value="A3" class="bg-slate-900">A3</option>
+                        <option value="LETTER" class="bg-slate-900">Letter</option>
+                        <option value="LEGAL" class="bg-slate-900">Long / Legal</option>
+                        <option value="FULL" class="bg-slate-900">Full Size</option>
+                    </select>
+                </div>
+
+                <!-- Live Edge Hint Pill -->
+                <div class="flex justify-center">
+                    <div class="px-3 py-1 rounded-full text-[11px] font-semibold bg-black/55 backdrop-blur-md border border-white/15 text-emerald-300 flex items-center gap-1.5 max-w-[92%]">
                         <span id="scanner-live-dot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
-                        <span id="scanner-live-hint" class="truncate">Looking for paper edges...</span>
-                    </div>
-
-                    <!-- Camera Unavailable / Fallback Overlay -->
-                    <div id="scanner-camera-error" class="hidden absolute inset-0 bg-slate-950/95 flex flex-col items-center justify-center p-6 text-center z-20">
-                        <div class="w-14 h-14 rounded-2xl bg-rose-500/20 text-rose-400 flex items-center justify-center text-2xl mb-3 border border-rose-500/30">
-                            <i class="fa-solid fa-video-slash"></i>
-                        </div>
-                        <p class="text-sm font-bold text-white mb-1">Live Camera Unavailable</p>
-                        <p id="scanner-camera-error-msg" class="text-xs text-slate-400 max-w-sm mb-4"></p>
-                        <div class="flex flex-wrap items-center justify-center gap-2">
-                            <button type="button" onclick="startCameraStream()" class="px-4 py-2 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition">
-                                <i class="fa-solid fa-rotate-right mr-1"></i>Retry Camera
-                            </button>
-                            <button type="button" onclick="document.getElementById('native-camera-input').click()" class="px-4 py-2 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition">
-                                <i class="fa-solid fa-camera mr-1"></i>Native Camera
-                            </button>
-                            <button type="button" onclick="document.getElementById('gallery-import-input').click()" class="px-4 py-2 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
-                                <i class="fa-regular fa-images mr-1"></i>Import Photos
-                            </button>
-                        </div>
+                        <span id="scanner-live-hint" class="truncate">Place paper on dark surface</span>
                     </div>
                 </div>
+            </div>
 
-                <!-- Live Capture Bar -->
-                <div class="px-4 py-2.5 md:py-3 bg-slate-900 border-t border-slate-800 flex items-center justify-center gap-6 shrink-0">
-                    <button type="button" onclick="document.getElementById('gallery-import-input').click()" class="w-11 h-11 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 flex items-center justify-center transition active:scale-95" title="Import Photos">
-                        <i class="fa-regular fa-images text-base"></i>
+            <!-- Camera Unavailable / Fallback Overlay -->
+            <div id="scanner-camera-error" class="hidden absolute inset-0 bg-slate-950/95 flex flex-col items-center justify-center p-6 text-center z-40">
+                <div class="w-16 h-16 rounded-2xl bg-rose-500/20 text-rose-400 flex items-center justify-center text-2xl mb-3 border border-rose-500/30">
+                    <i class="fa-solid fa-video-slash"></i>
+                </div>
+                <p class="text-base font-bold text-white mb-1">Live Camera Unavailable</p>
+                <p id="scanner-camera-error-msg" class="text-xs text-slate-400 max-w-xs mb-5 leading-relaxed"></p>
+                <div class="w-full max-w-xs flex flex-col gap-2.5">
+                    <button type="button" onclick="startCameraStream()" class="w-full py-3 rounded-xl text-xs font-bold bg-indigo-600 active:scale-95 text-white transition">
+                        <i class="fa-solid fa-rotate-right mr-1.5"></i>Retry Live Camera
                     </button>
-
-                    <button type="button" onclick="captureCameraFrame()" class="w-16 h-16 rounded-full bg-white p-1 shadow-lg shadow-indigo-500/30 hover:scale-105 active:scale-95 transition flex items-center justify-center" title="Capture Document (Original Colors) [Space]">
-                        <span class="w-full h-full rounded-full bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-600 flex items-center justify-center text-white text-xl border-2 border-white">
-                            <i class="fa-solid fa-camera"></i>
-                        </span>
+                    <button type="button" onclick="document.getElementById('native-camera-input').click()" class="w-full py-3 rounded-xl text-xs font-bold bg-gradient-to-r from-emerald-500 to-teal-500 active:scale-95 text-white transition">
+                        <i class="fa-solid fa-camera mr-1.5"></i>Use Phone Native Camera
                     </button>
-
-                    <button type="button" onclick="document.getElementById('native-camera-input').click()" class="w-11 h-11 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 flex items-center justify-center transition active:scale-95" title="Use Native Device Camera">
-                        <i class="fa-solid fa-mobile-screen-button text-base"></i>
+                    <button type="button" onclick="document.getElementById('gallery-import-input').click()" class="w-full py-3 rounded-xl text-xs font-bold bg-white/10 border border-white/15 active:scale-95 text-white transition">
+                        <i class="fa-regular fa-images mr-1.5"></i>Import Photos from Gallery
                     </button>
                 </div>
             </div>
 
-            <!-- STAGE 2: OPTIONAL PAGE EDIT (CROP / ROTATE / OPTIONAL ENHANCE) -->
-            <div id="scanner-edit-stage" class="hidden flex-1 flex flex-col min-h-0 bg-slate-950">
-                <!-- Edit Toolbar -->
-                <div class="p-2 bg-slate-900 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 shrink-0">
-                    <div class="flex items-center gap-1.5 flex-wrap">
-                        <button type="button" onclick="reDetectCapturedEdges()" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 transition">
-                            <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Auto Detect
-                        </button>
-                        <button type="button" onclick="snapCropToFixed()" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/40 transition">
-                            <i class="fa-solid fa-crop-simple mr-1"></i>Fixed Frame
-                        </button>
-                        <button type="button" onclick="snapCropToFull()" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
-                            <i class="fa-solid fa-maximize mr-1"></i>Full
-                        </button>
-                        <button type="button" onclick="rotateCapturedImage()" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
-                            <i class="fa-solid fa-rotate-right mr-1"></i>Rotate
-                        </button>
-                    </div>
+            <!-- Bottom Gradient Scrim -->
+            <div class="absolute bottom-0 inset-x-0 h-56 bg-gradient-to-t from-black/95 via-black/60 to-transparent pointer-events-none z-20"></div>
 
-                    <!-- Optional Enhance Dropdown -->
-                    <div id="scanner-enhance-wrapper" class="relative">
-                        <button type="button" id="btn-enhance-toggle" onclick="toggleEnhanceMenu()" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 transition flex items-center gap-1.5">
-                            <i class="fa-solid fa-wand-magic-sparkles text-amber-300"></i>
-                            <span id="enhance-btn-label">Enhance (Optional)</span>
-                            <i class="fa-solid fa-chevron-down text-[10px] text-slate-400"></i>
-                        </button>
-                        <div id="scanner-enhance-menu" class="hidden absolute right-0 mt-1.5 w-52 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl p-1.5 z-30 flex flex-col gap-1">
-                            <button type="button" onclick="setEditFilter('original')" data-filter="original" class="scan-filter-btn w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-indigo-600 text-white flex items-center justify-between">
-                                <span>Original (No Enhancement)</span>
-                            </button>
-                            <button type="button" onclick="setEditFilter('auto')" data-filter="auto" class="scan-filter-btn w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-slate-300 hover:bg-slate-800 flex items-center justify-between">
-                                <span>Magic Color</span>
-                            </button>
-                            <button type="button" onclick="setEditFilter('bw')" data-filter="bw" class="scan-filter-btn w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-slate-300 hover:bg-slate-800 flex items-center justify-between">
-                                <span>Crisp B&amp;W</span>
-                            </button>
+            <!-- Floating Bottom Controls (Mini Filmstrip + Shutter Row) -->
+            <div class="absolute bottom-0 inset-x-0 z-30 px-4 safe-bottom flex flex-col gap-3">
+
+                <!-- Mini Horizontal Filmstrip (Appears automatically once ≥1 page scanned) -->
+                <div id="camera-filmstrip-wrap" class="hidden flex items-center gap-2 bg-slate-900/80 backdrop-blur-xl border border-white/15 rounded-2xl p-1.5">
+                    <div id="camera-filmstrip" class="flex-1 flex items-center gap-1.5 overflow-x-auto no-scrollbar"></div>
+                    <button type="button" onclick="openPagesScreen()" class="shrink-0 px-3 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-xs font-extrabold shadow active:scale-95 transition flex items-center gap-1">
+                        <span>PDF (<span id="filmstrip-count">0</span>)</span>
+                        <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                    </button>
+                </div>
+
+                <!-- Main Mobile Shutter Row -->
+                <div class="flex items-center justify-between px-3">
+                    <!-- Left: Pages Stack Button -->
+                    <button type="button" id="btn-pages-stack" onclick="openPagesScreen()" class="relative w-14 h-14 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 overflow-hidden flex items-center justify-center active:scale-90 transition">
+                        <img id="stack-thumb-img" src="" class="hidden w-full h-full object-cover" alt="Latest page">
+                        <div id="stack-empty-icon" class="flex flex-col items-center text-slate-300">
+                            <i class="fa-regular fa-file-pdf text-lg"></i>
+                            <span class="text-[9px] font-bold mt-0.5">PAGES</span>
                         </div>
+                        <span id="stack-count-badge" class="hidden absolute top-1 right-1 min-w-[20px] h-5 px-1 rounded-full bg-gradient-to-r from-indigo-500 to-fuchsia-500 text-white text-[10px] font-extrabold flex items-center justify-center shadow">0</span>
+                    </button>
+
+                    <!-- Center: One-Tap Capture Shutter + 1s Auto-Capture Progress Ring -->
+                    <div class="relative w-[88px] h-[88px] flex items-center justify-center">
+                        <svg id="auto-capture-ring" class="absolute inset-0 w-[88px] h-[88px] pointer-events-none opacity-0 transition-opacity" viewBox="0 0 88 88">
+                            <circle cx="44" cy="44" r="41" stroke="rgba(255,255,255,0.22)" stroke-width="4" fill="none"></circle>
+                            <circle id="auto-capture-progress" class="auto-ring-circle" cx="44" cy="44" r="41" stroke="#34d399" stroke-width="4.5" stroke-linecap="round" fill="none" stroke-dasharray="257.61" stroke-dashoffset="257.61"></circle>
+                        </svg>
+                        <button type="button" onclick="captureCameraFrame()" class="w-[74px] h-[74px] rounded-full bg-white p-1.5 shadow-[0_0_25px_rgba(99,102,241,0.45)] active:scale-90 transition flex items-center justify-center" title="Capture Page (Original Colors)">
+                            <span class="w-full h-full rounded-full bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-600 flex items-center justify-center text-white text-2xl border-2 border-white">
+                                <i class="fa-solid fa-camera"></i>
+                            </span>
+                        </button>
                     </div>
-                </div>
 
-                <!-- Interactive Crop / Preview Canvas Area -->
-                <div class="flex-1 relative flex items-center justify-center overflow-hidden bg-slate-950 p-2">
-                    <canvas id="scanner-crop-canvas" class="max-w-full max-h-full touch-none select-none cursor-crosshair"></canvas>
-                    <canvas id="scanner-preview-canvas" class="hidden max-w-full max-h-full object-contain rounded shadow-2xl border border-slate-700"></canvas>
-
-                    <button type="button" id="btn-toggle-preview" onclick="toggleProcessedPreview()" class="absolute top-3 right-3 px-3 py-1.5 rounded-full text-xs font-bold bg-slate-900/90 hover:bg-slate-800 text-amber-300 border border-amber-400/40 shadow-lg backdrop-blur-sm transition">
-                        <i class="fa-solid fa-eye mr-1"></i><span id="preview-toggle-label">Adjust Corners</span>
-                    </button>
-                </div>
-
-                <!-- Edit Action Bar -->
-                <div class="px-3 py-2.5 bg-slate-900 border-t border-slate-800 flex items-center justify-between gap-2 shrink-0">
-                    <button type="button" onclick="goToLiveCamera()" class="px-3 py-2 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
-                        <i class="fa-solid fa-camera mr-1"></i>Back to Camera
-                    </button>
-                    <button type="button" onclick="saveEditedPage()" class="px-4 py-2 rounded-lg text-xs font-bold bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-white shadow transition flex items-center gap-1.5">
-                        <i class="fa-solid fa-check-double"></i> Save Page &amp; Back to Camera
+                    <!-- Right: Import Photos -->
+                    <button type="button" onclick="document.getElementById('gallery-import-input').click()" class="w-14 h-14 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 text-white flex flex-col items-center justify-center active:scale-90 transition" title="Import Photos">
+                        <i class="fa-regular fa-images text-lg"></i>
+                        <span class="text-[9px] font-bold text-slate-200 mt-0.5">IMPORT</span>
                     </button>
                 </div>
             </div>
+        </div>
+    </div>
 
-        </section>
-    </main>
+    <!-- ========================================== -->
+    <!-- SCREEN 2: OPTIONAL PAGE EDIT (MOBILE)      -->
+    <!-- ========================================== -->
+    <div id="screen-edit" class="hidden fixed inset-0 flex-col bg-slate-950 z-30">
+        <!-- Edit Header -->
+        <div class="px-3 safe-top pb-2.5 bg-slate-900 border-b border-slate-800 flex items-center justify-between gap-2 shrink-0">
+            <button type="button" onclick="cancelEditAndReturn()" class="px-3 py-1.5 rounded-full bg-white/10 text-slate-200 text-xs font-bold active:scale-95 transition flex items-center gap-1.5">
+                <i class="fa-solid fa-arrow-left text-[11px]"></i>
+                <span>Back</span>
+            </button>
+
+            <span id="edit-page-title" class="text-xs font-extrabold text-white tracking-wide">Edit Page 1</span>
+
+            <button type="button" onclick="saveEditedPage()" class="px-3.5 py-1.5 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-xs font-extrabold shadow active:scale-95 transition flex items-center gap-1">
+                <i class="fa-solid fa-check text-[11px]"></i>
+                <span>Save</span>
+            </button>
+        </div>
+
+        <!-- Crop / Processed Preview Canvas -->
+        <div class="flex-1 relative flex items-center justify-center overflow-hidden bg-slate-950 p-2">
+            <canvas id="scanner-crop-canvas" class="max-w-full max-h-full touch-none select-none"></canvas>
+            <canvas id="scanner-preview-canvas" class="hidden max-w-full max-h-full object-contain rounded-lg shadow-2xl border border-slate-700"></canvas>
+
+            <button type="button" onclick="toggleProcessedPreview()" class="absolute top-3 right-3 px-3 py-1.5 rounded-full text-xs font-bold bg-slate-900/90 text-amber-300 border border-amber-400/40 shadow-lg backdrop-blur-md active:scale-95 transition flex items-center gap-1.5">
+                <i class="fa-solid fa-crop-simple text-[11px]" id="preview-toggle-icon"></i>
+                <span id="preview-toggle-label">Adjust Corners</span>
+            </button>
+        </div>
+
+        <!-- Thumb-Friendly Bottom Edit Tools -->
+        <div class="px-3 pt-2.5 safe-bottom bg-slate-900 border-t border-slate-800 flex flex-col gap-2.5 shrink-0">
+            <!-- Row 1: Geometry & Crop Tools -->
+            <div class="grid grid-cols-4 gap-1.5">
+                <button type="button" onclick="reDetectCapturedEdges()" class="py-2 rounded-xl text-[11px] font-bold bg-emerald-600/20 text-emerald-300 border border-emerald-500/35 active:scale-95 transition flex flex-col items-center gap-0.5">
+                    <i class="fa-solid fa-wand-magic-sparkles text-xs"></i>
+                    <span>Auto</span>
+                </button>
+                <button type="button" onclick="snapCropToFixed()" class="py-2 rounded-xl text-[11px] font-bold bg-indigo-600/20 text-indigo-300 border border-indigo-500/35 active:scale-95 transition flex flex-col items-center gap-0.5">
+                    <i class="fa-solid fa-crop-simple text-xs"></i>
+                    <span>Fixed</span>
+                </button>
+                <button type="button" onclick="snapCropToFull()" class="py-2 rounded-xl text-[11px] font-bold bg-slate-800 text-slate-200 border border-slate-700 active:scale-95 transition flex flex-col items-center gap-0.5">
+                    <i class="fa-solid fa-maximize text-xs"></i>
+                    <span>Full</span>
+                </button>
+                <button type="button" onclick="rotateCapturedImage()" class="py-2 rounded-xl text-[11px] font-bold bg-slate-800 text-slate-200 border border-slate-700 active:scale-95 transition flex flex-col items-center gap-0.5">
+                    <i class="fa-solid fa-rotate-right text-xs"></i>
+                    <span>Rotate</span>
+                </button>
+            </div>
+
+            <!-- Row 2: Optional Enhance Filter Pills -->
+            <div class="flex items-center gap-1.5 bg-slate-950 p-1 rounded-xl border border-slate-800">
+                <button type="button" onclick="setEditFilter('original')" data-filter="original" class="scan-filter-btn flex-1 py-2 rounded-lg text-[11px] font-bold bg-indigo-600 text-white transition">
+                    Original
+                </button>
+                <button type="button" onclick="setEditFilter('auto')" data-filter="auto" class="scan-filter-btn flex-1 py-2 rounded-lg text-[11px] font-bold text-slate-300 transition">
+                    ✨ Magic Color
+                </button>
+                <button type="button" onclick="setEditFilter('bw')" data-filter="bw" class="scan-filter-btn flex-1 py-2 rounded-lg text-[11px] font-bold text-slate-300 transition">
+                    Crisp B&amp;W
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- SCREEN 3: PAGES & EXPORT PDF (MOBILE)      -->
+    <!-- ========================================== -->
+    <div id="screen-pages" class="hidden fixed inset-0 flex-col bg-slate-950 z-40">
+        <!-- Header -->
+        <div class="px-4 safe-top pb-3 bg-gradient-to-r from-indigo-700 via-violet-700 to-fuchsia-700 flex items-center justify-between gap-2 shrink-0 shadow">
+            <button type="button" onclick="closePagesScreen()" class="px-3 py-1.5 rounded-full bg-white/15 border border-white/20 text-white text-xs font-bold active:scale-95 transition flex items-center gap-1.5">
+                <i class="fa-solid fa-camera text-[11px]"></i>
+                <span>Scan More</span>
+            </button>
+
+            <div class="text-center">
+                <h2 class="text-sm font-extrabold text-white leading-tight">Scanned Pages</h2>
+                <p id="pages-screen-subtitle" class="text-[11px] text-indigo-100">0 pages ready</p>
+            </div>
+
+            <button type="button" id="btn-clear-all" onclick="clearAllPages()" class="px-3 py-1.5 rounded-full bg-rose-500/80 text-white text-xs font-bold active:scale-95 transition">
+                Clear
+            </button>
+        </div>
+
+        <!-- Scrollable 2-Column Pages Grid -->
+        <div class="flex-1 overflow-y-auto p-3">
+            <div id="pages-grid" class="grid grid-cols-2 gap-3"></div>
+            <div id="pages-empty-state" class="hidden h-full flex flex-col items-center justify-center text-center py-16 text-slate-400">
+                <div class="w-16 h-16 rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-center text-2xl text-slate-600 mb-3">
+                    <i class="fa-regular fa-file-pdf"></i>
+                </div>
+                <p class="text-sm font-bold text-slate-300">No pages scanned yet</p>
+                <p class="text-xs text-slate-500 mt-1 mb-5">Tap Scan More or Import Photos to start.</p>
+                <button type="button" onclick="closePagesScreen()" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-xs font-bold shadow">
+                    <i class="fa-solid fa-camera mr-1.5"></i>Open Camera
+                </button>
+            </div>
+        </div>
+
+        <!-- Bottom Export PDF Bar -->
+        <div class="px-4 pt-3 safe-bottom bg-slate-900 border-t border-slate-800 flex flex-col gap-2.5 shrink-0">
+            <!-- Filename Input + Import Button -->
+            <div class="flex items-center gap-2">
+                <div class="flex-1 flex items-center bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 focus-within:border-indigo-400 transition">
+                    <i class="fa-regular fa-file-pdf text-rose-400 text-sm mr-2"></i>
+                    <input type="text" id="pdf-filename-input" class="w-full bg-transparent text-xs font-bold text-white outline-none placeholder-slate-500" placeholder="Document name">
+                    <span class="text-xs font-semibold text-slate-400 ml-1">.pdf</span>
+                </div>
+                <button type="button" onclick="document.getElementById('gallery-import-input').click()" class="px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 text-xs font-bold active:scale-95 transition flex items-center gap-1.5 shrink-0">
+                    <i class="fa-regular fa-images text-sky-400"></i>
+                    <span>Import</span>
+                </button>
+            </div>
+
+            <!-- Share & Download Buttons -->
+            <div class="flex gap-2">
+                <button type="button" id="btn-share-pdf" onclick="shareCurrentScannedPdf()" class="hidden flex-[0.8] py-3.5 rounded-xl text-xs font-extrabold bg-slate-800 border border-slate-700 text-white active:scale-95 transition flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-share-nodes text-sky-400"></i>
+                    <span>Share PDF</span>
+                </button>
+                <button type="button" id="btn-download-pdf" onclick="downloadCurrentScannedPdf()" class="flex-1 py-3.5 rounded-xl text-sm font-extrabold bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 text-white shadow-lg shadow-emerald-500/20 active:scale-[0.98] transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-download"></i>
+                    <span id="btn-download-label">Download PDF</span>
+                </button>
+            </div>
+        </div>
+    </div>
 
     <script>
         // ==========================================
-        // HD CAMERA DOCUMENT SCANNER & PDF BUILDER
-        // (DocuTracker Engine Architecture)
+        // MOBILE-FIRST HD DOCUMENT SCANNER ENGINE
+        // (Powered by DocuTracker Scanner Workflow)
         // ==========================================
         const SCANNER_RATIOS = {
             A4: 210 / 297,
+            A3: 297 / 420,
             LETTER: 8.5 / 11,
             LEGAL: 8.5 / 13
         };
 
         const PDF_DIMENSIONS_MM = {
             A4: { w: 210, h: 297 },
+            A3: { w: 297, h: 420 },
             LETTER: { w: 215.9, h: 279.4 },
             LEGAL: { w: 215.9, h: 330.2 }
         };
 
+        const AUTO_HOLD_MS = 1000;      // 1 second steady hold
+        const AUTO_COOLDOWN_MS = 2500;  // 2.5 second cooldown (Option A)
+
         const scannerState = {
             stream: null,
             torchOn: false,
+            cameras: [],
+            activeCameraIdx: 0,
             detectMode: 'auto',     // 'auto' | 'fixed'
-            paperSize: 'A4',        // 'A4' | 'LETTER' | 'LEGAL' | 'FREE'
-            quality: 'hd',          // 'hd' (2100px) | 'ultra' (2800px)
+            paperSize: 'A4',        // 'A4' | 'A3' | 'LETTER' | 'LEGAL' | 'FULL'
+            quality: 'hd',          // 'hd' (1800px) | 'ultra' (2400px)
+            autoCapture: false,     // OFF by default
+            autoAnchorQuad: null,
+            autoStableStart: 0,
+            autoCooldownUntil: 0,
             liveRaf: null,
             lastLiveDetect: 0,
             liveQuad: null,
@@ -279,8 +389,9 @@
             filter: 'original',     // 'original' (default) | 'auto' | 'bw'
             previewMode: false,
             editingPageIdx: -1,
+            editReturnTo: 'camera', // 'camera' | 'pages'
             isCapturing: false,
-            pages: []               // [{ dataUrl, rawCanvas, cropPoints, filter, width, height }]
+            pages: []               // [{ dataUrl, rawCanvas, cropPoints, filter, paperSize, width, height }]
         };
 
         function escapeHtml(str) {
@@ -296,33 +407,29 @@
             const container = document.getElementById('toast-container');
             const toast = document.createElement('div');
             const bgColor = type === 'success'
-                ? 'bg-gradient-to-r from-emerald-600 to-teal-600'
-                : 'bg-gradient-to-r from-rose-600 to-red-600';
+                ? 'bg-emerald-600/95 border-emerald-400/40'
+                : 'bg-rose-600/95 border-rose-400/40';
             const icon = type === 'success' ? 'fa-circle-check' : 'fa-circle-exclamation';
-            toast.className = `flex items-center gap-2.5 text-white px-4 py-2.5 rounded-xl shadow-xl transform transition-all duration-300 translate-y-4 opacity-0 text-xs font-semibold ${bgColor}`;
-            toast.innerHTML = `<i class="fa-solid ${icon} text-sm"></i><span>${escapeHtml(message)}</span>`;
+            toast.className = `flex items-center gap-2 text-white px-3.5 py-2 rounded-full shadow-xl border backdrop-blur-md transform transition-all duration-200 -translate-y-2 opacity-0 text-xs font-bold ${bgColor}`;
+            toast.innerHTML = `<i class="fa-solid ${icon}"></i><span>${escapeHtml(message)}</span>`;
             container.appendChild(toast);
-            requestAnimationFrame(() => toast.classList.remove('translate-y-4', 'opacity-0'));
+            requestAnimationFrame(() => toast.classList.remove('-translate-y-2', 'opacity-0'));
             setTimeout(() => {
-                toast.classList.add('opacity-0', 'translate-y-4');
-                setTimeout(() => toast.remove(), 300);
-            }, 3000);
+                toast.classList.add('opacity-0', '-translate-y-2');
+                setTimeout(() => toast.remove(), 250);
+            }, 2200);
         }
 
         // ==========================================
         // INITIALIZATION
         // ==========================================
         document.addEventListener('DOMContentLoaded', () => {
-            // Default filename with today's date
-            const nameInput = document.getElementById('pdf-filename-input');
-            nameInput.value = `Scan_${new Date().toISOString().slice(0, 10)}`;
+            document.getElementById('pdf-filename-input').value = `Scan_${new Date().toISOString().slice(0, 10)}`;
 
-            // Show Share button if Web Share API supports files
             if (navigator.canShare) {
-                document.getElementById('btn-sidebar-share').classList.remove('hidden');
+                document.getElementById('btn-share-pdf').classList.remove('hidden');
             }
 
-            // Unsaved pages guard
             window.addEventListener('beforeunload', (e) => {
                 if (scannerState.pages.length > 0) {
                     e.preventDefault();
@@ -330,59 +437,78 @@
                 }
             });
 
-            // Keyboard shortcut: Spacebar captures when in live camera stage
-            window.addEventListener('keydown', (e) => {
-                if (e.code === 'Space' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'SELECT') {
-                    const liveVisible = !document.getElementById('scanner-live-stage').classList.contains('hidden');
-                    if (liveVisible && scannerState.stream) {
-                        e.preventDefault();
-                        captureCameraFrame();
-                    }
-                }
-            });
+            // Tap-to-Focus on Phone Viewfinder
+            document.getElementById('camera-viewport').addEventListener('click', handleTapToFocus);
 
             initCropCanvasEvents();
-            updatePagesSidebarUI(false);
-            goToLiveCamera();
+            refreshAllPagesUI(false);
+            showCameraScreen();
         });
 
         // ==========================================
-        // CONTROLS & CAMERA MANAGEMENT
+        // CAMERA MANAGEMENT (MOBILE OPTIMIZED)
         // ==========================================
         function toggleScannerQuality() {
             scannerState.quality = scannerState.quality === 'hd' ? 'ultra' : 'hd';
             document.getElementById('scanner-quality-label').textContent =
-                scannerState.quality === 'hd' ? 'HD (Fast)' : 'Ultra HD';
-            showToast(`Scan quality set to ${scannerState.quality === 'hd' ? 'HD (Fast)' : 'Ultra HD'}`, 'success');
+                scannerState.quality === 'hd' ? 'HD' : 'Ultra';
+            showToast(scannerState.quality === 'hd' ? 'HD (Fast) mode' : 'Ultra HD mode', 'success');
+        }
+
+        function toggleAutoCapture() {
+            scannerState.autoCapture = !scannerState.autoCapture;
+            resetAutoCaptureProgress();
+            const btn = document.getElementById('btn-auto-capture');
+            const lbl = document.getElementById('auto-capture-label');
+            if (scannerState.autoCapture) {
+                btn.className = 'px-2.5 py-1.5 rounded-full text-[11px] font-bold bg-emerald-500 text-slate-950 border border-emerald-300 active:scale-95 transition flex items-center gap-1 shadow-md shadow-emerald-500/30';
+                lbl.textContent = 'AUTO ON';
+                if (scannerState.detectMode !== 'auto') setScannerDetectMode('auto');
+                showToast('Auto-Capture ON (1s steady hold)', 'success');
+            } else {
+                btn.className = 'px-2.5 py-1.5 rounded-full text-[11px] font-bold bg-black/50 backdrop-blur-md border border-white/20 text-slate-200 active:scale-95 transition flex items-center gap-1';
+                lbl.textContent = 'AUTO OFF';
+                showToast('Auto-Capture OFF', 'success');
+            }
+        }
+
+        function resetAutoCaptureProgress() {
+            scannerState.autoAnchorQuad = null;
+            scannerState.autoStableStart = 0;
+            const ring = document.getElementById('auto-capture-ring');
+            const circle = document.getElementById('auto-capture-progress');
+            if (ring) ring.style.opacity = '0';
+            if (circle) circle.style.strokeDashoffset = '257.61';
         }
 
         function setScannerDetectMode(mode) {
             scannerState.detectMode = mode;
+            resetAutoCaptureProgress();
             const autoBtn = document.getElementById('mode-btn-auto');
             const fixedBtn = document.getElementById('mode-btn-fixed');
             if (mode === 'auto') {
-                autoBtn.className = 'px-2.5 py-1 rounded-md text-[11px] font-bold bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow transition';
-                fixedBtn.className = 'px-2.5 py-1 rounded-md text-[11px] font-bold text-slate-300 hover:text-white transition';
+                autoBtn.className = 'px-3 py-1 rounded-full text-[11px] font-bold bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow transition';
+                fixedBtn.className = 'px-3 py-1 rounded-full text-[11px] font-bold text-slate-300 transition';
             } else {
-                fixedBtn.className = 'px-2.5 py-1 rounded-md text-[11px] font-bold bg-gradient-to-r from-indigo-500 to-violet-500 text-white shadow transition';
-                autoBtn.className = 'px-2.5 py-1 rounded-md text-[11px] font-bold text-slate-300 hover:text-white transition';
+                fixedBtn.className = 'px-3 py-1 rounded-full text-[11px] font-bold bg-gradient-to-r from-indigo-500 to-violet-500 text-white shadow transition';
+                autoBtn.className = 'px-3 py-1 rounded-full text-[11px] font-bold text-slate-300 transition';
             }
         }
 
         function onPaperSizeChange() {
             scannerState.paperSize = document.getElementById('scanner-paper-size').value;
+            resetAutoCaptureProgress();
         }
 
-        async function goToLiveCamera() {
+        async function showCameraScreen() {
             scannerState.editingPageIdx = -1;
-            const menu = document.getElementById('scanner-enhance-menu');
-            if (menu) menu.classList.add('hidden');
-            document.getElementById('scanner-edit-stage').classList.add('hidden');
-            document.getElementById('scanner-edit-stage').classList.remove('flex');
-            document.getElementById('scanner-live-stage').classList.remove('hidden');
-            document.getElementById('scanner-live-stage').classList.add('flex');
-            updatePagesSidebarUI(false);
-            await startCameraStream();
+            document.getElementById('screen-edit').classList.add('hidden');
+            document.getElementById('screen-edit').classList.remove('flex');
+            document.getElementById('screen-pages').classList.add('hidden');
+            document.getElementById('screen-pages').classList.remove('flex');
+            document.getElementById('screen-camera').classList.remove('hidden');
+            refreshAllPagesUI(false);
+            await startCameraStream(scannerState.cameras[scannerState.activeCameraIdx]?.deviceId || '');
         }
 
         async function startCameraStream(deviceId = '') {
@@ -391,26 +517,27 @@
             errBox.classList.add('hidden');
 
             if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-                document.getElementById('scanner-camera-error-msg').textContent = 'Live camera requires HTTPS or localhost. Use Native Camera or Import Photos below.';
+                document.getElementById('scanner-camera-error-msg').textContent =
+                    'Live camera needs HTTPS. You can still use Phone Native Camera or Import Photos below.';
                 errBox.classList.remove('hidden');
                 return;
             }
 
             try {
                 const baseVideo = deviceId
-                    ? { deviceId: { exact: deviceId }, width: { ideal: 4096 }, height: { ideal: 3072 }, aspectRatio: { ideal: 4 / 3 } }
-                    : { facingMode: { ideal: 'environment' }, width: { ideal: 4096 }, height: { ideal: 3072 }, aspectRatio: { ideal: 4 / 3 } };
+                    ? { deviceId: { exact: deviceId }, width: { ideal: 3840 }, height: { ideal: 2160 } }
+                    : { facingMode: { ideal: 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 } };
 
-                const constraintsCandidates = [
+                const candidates = [
                     { audio: false, video: { ...baseVideo, zoom: true } },
                     { audio: false, video: baseVideo },
-                    { audio: false, video: deviceId ? { deviceId: { exact: deviceId } } : { facingMode: 'environment' } },
+                    { audio: false, video: deviceId ? { deviceId: { exact: deviceId }, width: { ideal: 1920 }, height: { ideal: 1080 } } : { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } },
+                    { audio: false, video: { facingMode: 'environment' } },
                     { audio: false, video: true }
                 ];
 
-                let stream = null;
-                let lastErr = null;
-                for (const c of constraintsCandidates) {
+                let stream = null, lastErr = null;
+                for (const c of candidates) {
                     try {
                         stream = await navigator.mediaDevices.getUserMedia(c);
                         if (stream) break;
@@ -418,55 +545,46 @@
                         lastErr = e;
                     }
                 }
-                if (!stream) throw lastErr || new Error('Unable to access camera.');
+                if (!stream) throw lastErr || new Error('Camera permission denied.');
 
                 scannerState.stream = stream;
-
                 const video = document.getElementById('scanner-video');
                 video.srcObject = stream;
                 video.muted = true;
                 await video.play();
 
-                // Populate camera switcher
+                // Enumerate lenses (prefer rear cameras first)
                 const devices = await navigator.mediaDevices.enumerateDevices();
-                const cams = devices.filter(d => d.kind === 'videoinput');
-                const camSel = document.getElementById('scanner-camera-select');
-                if (cams.length > 1) {
-                    const activeId = stream.getVideoTracks()[0]?.getSettings()?.deviceId || '';
-                    camSel.innerHTML = cams.map((c, idx) =>
-                        `<option value="${escapeHtml(c.deviceId)}" ${c.deviceId === activeId ? 'selected' : ''}>${escapeHtml(c.label || `Camera ${idx + 1}`)}</option>`
-                    ).join('');
-                    camSel.classList.remove('hidden');
-                } else {
-                    camSel.classList.add('hidden');
-                }
+                const allCams = devices.filter(d => d.kind === 'videoinput');
+                const rearCams = allCams.filter(d => !/front|user|facetime/i.test(d.label));
+                scannerState.cameras = rearCams.length >= 2 ? rearCams : allCams;
+
+                const activeId = stream.getVideoTracks()[0]?.getSettings()?.deviceId || '';
+                const idx = scannerState.cameras.findIndex(c => c.deviceId === activeId);
+                if (idx !== -1) scannerState.activeCameraIdx = idx;
+
+                document.getElementById('btn-switch-camera').classList.toggle('hidden', scannerState.cameras.length < 2);
 
                 const track = stream.getVideoTracks()[0];
                 const caps = track?.getCapabilities ? track.getCapabilities() : {};
 
-                // Auto Max Zoom-Out: force camera to its minimum possible zoom
+                // Auto Max Zoom-Out (from DocuTracker)
                 if (caps.zoom && typeof caps.zoom.min === 'number') {
-                    try {
-                        await track.applyConstraints({ advanced: [{ zoom: caps.zoom.min }] });
-                    } catch (zoomErr) {
-                        console.warn('Auto max zoom-out failed:', zoomErr);
-                    }
+                    track.applyConstraints({ advanced: [{ zoom: caps.zoom.min }] }).catch(() => {});
                 }
-
-                // Continuous autofocus if supported
                 if (caps.focusMode && caps.focusMode.includes('continuous')) {
                     track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
                 }
 
+                // Torch button visibility
                 const torchBtn = document.getElementById('btn-scanner-torch');
                 scannerState.torchOn = false;
-                torchBtn.classList.remove('bg-amber-500', 'text-slate-900');
-                if (caps.torch) torchBtn.classList.remove('hidden');
-                else torchBtn.classList.add('hidden');
+                torchBtn.className = 'w-8 h-8 rounded-full bg-black/50 backdrop-blur-md border border-white/20 text-amber-300 active:scale-90 transition flex items-center justify-center';
+                if (!caps.torch) torchBtn.classList.add('hidden');
 
                 startLiveOverlayLoop();
             } catch (e) {
-                document.getElementById('scanner-camera-error-msg').textContent = e.message || 'Unable to access camera.';
+                document.getElementById('scanner-camera-error-msg').textContent = e.message || 'Unable to open camera.';
                 errBox.classList.remove('hidden');
             }
         }
@@ -477,9 +595,23 @@
                 scannerState.liveRaf = null;
             }
             if (scannerState.stream) {
+                const track = scannerState.stream.getVideoTracks()[0];
+                if (track && scannerState.torchOn) {
+                    track.applyConstraints({ advanced: [{ torch: false }] }).catch(() => {});
+                }
                 scannerState.stream.getTracks().forEach(t => t.stop());
                 scannerState.stream = null;
             }
+            scannerState.torchOn = false;
+            resetAutoCaptureProgress();
+        }
+
+        function cycleCameraLens() {
+            if (scannerState.cameras.length < 2) return;
+            scannerState.activeCameraIdx = (scannerState.activeCameraIdx + 1) % scannerState.cameras.length;
+            const nextCam = scannerState.cameras[scannerState.activeCameraIdx];
+            showToast(`Lens ${scannerState.activeCameraIdx + 1}/${scannerState.cameras.length}`, 'success');
+            startCameraStream(nextCam.deviceId);
         }
 
         async function toggleScannerTorch() {
@@ -489,16 +621,41 @@
                 scannerState.torchOn = !scannerState.torchOn;
                 await track.applyConstraints({ advanced: [{ torch: scannerState.torchOn }] });
                 const btn = document.getElementById('btn-scanner-torch');
-                btn.classList.toggle('bg-amber-500', scannerState.torchOn);
-                btn.classList.toggle('text-slate-900', scannerState.torchOn);
-            } catch (e) {
+                btn.className = scannerState.torchOn
+                    ? 'w-8 h-8 rounded-full bg-amber-400 text-slate-950 active:scale-90 transition flex items-center justify-center shadow-lg shadow-amber-400/40'
+                    : 'w-8 h-8 rounded-full bg-black/50 backdrop-blur-md border border-white/20 text-amber-300 active:scale-90 transition flex items-center justify-center';
+            } catch {
                 scannerState.torchOn = false;
-                showToast('Flash not supported on this camera.', 'error');
+                showToast('Flash not supported.', 'error');
             }
         }
 
+        function handleTapToFocus(e) {
+            if (!scannerState.stream) return;
+            if (e.target.closest('button, select, input, #camera-filmstrip-wrap')) return;
+
+            const reticle = document.getElementById('focus-reticle');
+            reticle.style.left = `${e.clientX}px`;
+            reticle.style.top = `${e.clientY}px`;
+            reticle.classList.remove('hidden', 'animate-focus-pop');
+            void reticle.offsetWidth;
+            reticle.classList.add('animate-focus-pop');
+
+            const track = scannerState.stream.getVideoTracks()[0];
+            if (!track || typeof track.getCapabilities !== 'function') return;
+            const caps = track.getCapabilities();
+            const rect = document.getElementById('scanner-video').getBoundingClientRect();
+            const nx = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+            const ny = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+            const adv = [];
+            if (caps.pointsOfInterest) adv.push({ pointsOfInterest: [{ x: nx, y: ny }] });
+            if (caps.focusMode && caps.focusMode.includes('single-shot')) adv.push({ focusMode: 'single-shot' });
+            else if (caps.focusMode && caps.focusMode.includes('continuous')) adv.push({ focusMode: 'continuous' });
+            if (adv.length) track.applyConstraints({ advanced: adv }).catch(() => {});
+        }
+
         // ==========================================
-        // REAL-TIME EDGE OVERLAY & PAPER DETECTOR
+        // LIVE REAL-TIME PAPER EDGE DETECTION
         // ==========================================
         function startLiveOverlayLoop() {
             const video = document.getElementById('scanner-video');
@@ -519,7 +676,6 @@
                     const ctx = overlay.getContext('2d');
                     ctx.clearRect(0, 0, overlay.width, overlay.height);
 
-                    // Compute letterboxed video display box inside overlay
                     const vRatio = video.videoWidth / video.videoHeight;
                     const cRatio = overlay.width / overlay.height;
                     let drawW, drawH, offX, offY;
@@ -535,11 +691,23 @@
                         offY = 0;
                     }
 
-                    if (scannerState.detectMode === 'fixed') {
+                    if (scannerState.paperSize === 'FULL') {
+                        const fullPts = [
+                            { x: 0, y: 0 },
+                            { x: 1, y: 0 },
+                            { x: 1, y: 1 },
+                            { x: 0, y: 1 }
+                        ];
+                        scannerState.liveQuad = fullPts;
+                        drawQuadOverlay(ctx, fullPts, offX, offY, drawW, drawH, '#38bdf8', false);
+                        hintEl.textContent = 'Full Size (100% Frame) — Tap Capture';
+                        resetAutoCaptureProgress();
+                    } else if (scannerState.detectMode === 'fixed') {
                         const fixedPts = getFixedNormalizedQuad(video.videoWidth, video.videoHeight, scannerState.paperSize);
                         scannerState.liveQuad = fixedPts;
                         drawQuadOverlay(ctx, fixedPts, offX, offY, drawW, drawH, '#818cf8', true);
                         hintEl.textContent = `Fixed ${scannerState.paperSize} Frame Ready`;
+                        resetAutoCaptureProgress();
                     } else {
                         if (ts - scannerState.lastLiveDetect > 110) {
                             scannerState.lastLiveDetect = ts;
@@ -548,14 +716,52 @@
                             probeCanvas.width = pw;
                             probeCanvas.height = ph;
                             probeCtx.drawImage(video, 0, 0, pw, ph);
-                            const imgData = probeCtx.getImageData(0, 0, pw, ph);
-                            scannerState.liveQuad = detectPaperQuadFromImageData(imgData, pw, ph);
+                            scannerState.liveQuad = detectPaperQuadFromImageData(probeCtx.getImageData(0, 0, pw, ph), pw, ph);
                         }
+
                         if (scannerState.liveQuad) {
                             drawQuadOverlay(ctx, scannerState.liveQuad, offX, offY, drawW, drawH, '#34d399', true);
-                            hintEl.textContent = 'Paper Edge Detected — Hold Steady';
+
+                            if (scannerState.autoCapture) {
+                                if (ts < scannerState.autoCooldownUntil) {
+                                    const waitSec = ((scannerState.autoCooldownUntil - ts) / 1000).toFixed(1);
+                                    hintEl.textContent = `Captured! Next scan in ${waitSec}s…`;
+                                    resetAutoCaptureProgress();
+                                } else {
+                                    if (!scannerState.autoAnchorQuad) {
+                                        scannerState.autoAnchorQuad = scannerState.liveQuad.map(p => ({ ...p }));
+                                        scannerState.autoStableStart = ts;
+                                    } else {
+                                        const maxDrift = Math.max(...scannerState.liveQuad.map((p, i) =>
+                                            Math.hypot(p.x - scannerState.autoAnchorQuad[i].x, p.y - scannerState.autoAnchorQuad[i].y)
+                                        ));
+                                        if (maxDrift > 0.035) {
+                                            scannerState.autoAnchorQuad = scannerState.liveQuad.map(p => ({ ...p }));
+                                            scannerState.autoStableStart = ts;
+                                        }
+                                    }
+
+                                    const elapsed = ts - scannerState.autoStableStart;
+                                    const pct = Math.min(1, elapsed / AUTO_HOLD_MS);
+                                    const ring = document.getElementById('auto-capture-ring');
+                                    const circle = document.getElementById('auto-capture-progress');
+                                    if (ring) ring.style.opacity = '1';
+                                    if (circle) circle.style.strokeDashoffset = String(257.61 * (1 - pct));
+                                    hintEl.textContent = 'Hold steady — Auto-capturing…';
+
+                                    if (pct >= 1) {
+                                        scannerState.autoCooldownUntil = ts + AUTO_COOLDOWN_MS;
+                                        resetAutoCaptureProgress();
+                                        captureCameraFrame();
+                                    }
+                                }
+                            } else {
+                                resetAutoCaptureProgress();
+                                hintEl.textContent = 'Paper Edge Detected — Tap Capture';
+                            }
                         } else {
-                            hintEl.textContent = 'Place white bond paper on dark/black surface';
+                            resetAutoCaptureProgress();
+                            hintEl.textContent = 'Place white paper on dark surface';
                         }
                     }
                 }
@@ -583,6 +789,7 @@
             ctx.save();
             ctx.strokeStyle = strokeColor;
             ctx.lineWidth = 3;
+            ctx.lineJoin = 'round';
             ctx.beginPath();
             ctx.moveTo(p[0].x, p[0].y);
             ctx.lineTo(p[1].x, p[1].y);
@@ -604,18 +811,26 @@
         }
 
         function getFixedNormalizedQuad(imgW, imgH, paperSize) {
+            if (paperSize === 'FULL') {
+                return [
+                    { x: 0, y: 0 },
+                    { x: 1, y: 0 },
+                    { x: 1, y: 1 },
+                    { x: 0, y: 1 }
+                ];
+            }
             const targetRatio = SCANNER_RATIOS[paperSize] || SCANNER_RATIOS.A4;
             const imgRatio = imgW / imgH;
             let boxW, boxH;
             if (imgRatio > targetRatio) {
-                boxH = 0.86;
+                boxH = 0.84;
                 boxW = (boxH * targetRatio) / imgRatio;
             } else {
                 boxW = 0.86;
                 boxH = (boxW * imgRatio) / targetRatio;
             }
             boxW = Math.min(0.92, boxW);
-            boxH = Math.min(0.92, boxH);
+            boxH = Math.min(0.84, boxH);
             const left = (1 - boxW) / 2;
             const top = (1 - boxH) / 2;
             return [
@@ -626,7 +841,7 @@
             ];
         }
 
-        // Pure-JS Paper Quad Detector (Otsu Thresholding + Largest Connected Bright Component)
+        // Pure-JS Paper Quad Detector (Otsu + Largest Connected Component)
         function detectPaperQuadFromImageData(imageData, w, h) {
             const data = imageData.data;
             const n = w * h;
@@ -665,8 +880,7 @@
 
             const visited = new Uint8Array(n);
             const queue = new Int32Array(n);
-            let bestCount = 0;
-            let bestComp = null;
+            let bestCount = 0, bestComp = null;
 
             for (let i = 0; i < n; i++) {
                 if (mask[i] === 1 && visited[i] === 0) {
@@ -724,7 +938,7 @@
         }
 
         function detectQuadFromCanvas(canvas) {
-            const pw = 240;
+            const pw = 220;
             const ph = Math.max(120, Math.round(pw * (canvas.height / canvas.width)));
             const probe = document.createElement('canvas');
             probe.width = pw;
@@ -735,52 +949,67 @@
         }
 
         // ==========================================
-        // INSTANT CAPTURE & GALLERY IMPORT
+        // RAPID ONE-TAP CAPTURE & GALLERY IMPORT
         // ==========================================
         function captureCameraFrame() {
             if (scannerState.isCapturing) return;
             const video = document.getElementById('scanner-video');
-            if (!video || !video.videoWidth) return showToast('Camera is not ready yet.', 'error');
+            if (!video || !video.videoWidth) return showToast('Camera not ready yet.', 'error');
 
             scannerState.isCapturing = true;
             try {
                 const flash = document.getElementById('scanner-shutter-flash');
-                if (flash) {
-                    flash.classList.remove('hidden');
-                    setTimeout(() => flash.classList.add('hidden'), 120);
-                }
-                if (navigator.vibrate) navigator.vibrate(15);
+                flash.classList.remove('hidden', 'animate-shutter-flash');
+                void flash.offsetWidth;
+                flash.classList.add('animate-shutter-flash');
+                if (navigator.vibrate) navigator.vibrate(18);
+
+                // Cap raw canvas to 2400px to stay smooth & memory-safe on mobile phones
+                const maxRaw = 2400;
+                let rw = video.videoWidth, rh = video.videoHeight;
+                if (rw > rh && rw > maxRaw) { rh = Math.round(rh * maxRaw / rw); rw = maxRaw; }
+                else if (rh > maxRaw) { rw = Math.round(rw * maxRaw / rh); rh = maxRaw; }
 
                 const rawCanvas = document.createElement('canvas');
-                rawCanvas.width = video.videoWidth;
-                rawCanvas.height = video.videoHeight;
-                rawCanvas.getContext('2d').drawImage(video, 0, 0, rawCanvas.width, rawCanvas.height);
+                rawCanvas.width = rw;
+                rawCanvas.height = rh;
+                rawCanvas.getContext('2d').drawImage(video, 0, 0, rw, rh);
 
                 let cropPoints;
-                if (scannerState.detectMode === 'fixed') {
-                    cropPoints = getFixedNormalizedQuad(rawCanvas.width, rawCanvas.height, scannerState.paperSize);
+                if (scannerState.paperSize === 'FULL') {
+                    cropPoints = [
+                        { x: 0, y: 0 },
+                        { x: 1, y: 0 },
+                        { x: 1, y: 1 },
+                        { x: 0, y: 1 }
+                    ];
+                } else if (scannerState.detectMode === 'fixed') {
+                    cropPoints = getFixedNormalizedQuad(rw, rh, scannerState.paperSize);
                 } else {
                     cropPoints = detectQuadFromCanvas(rawCanvas)
                         || scannerState.liveQuad
-                        || getFixedNormalizedQuad(rawCanvas.width, rawCanvas.height, scannerState.paperSize);
+                        || getFixedNormalizedQuad(rw, rh, scannerState.paperSize);
                 }
 
-                // Always capture in Original colors (no enhancement)
+                // Always captures in Original Colors (zero interruption!)
                 const finalCanvas = buildWarpedFilteredCanvas(rawCanvas, cropPoints, 'original', 'export');
-                const jpegQuality = scannerState.quality === 'ultra' ? 0.94 : 0.86;
-                const dataUrl = finalCanvas.toDataURL('image/jpeg', jpegQuality);
+                const jpegQuality = scannerState.quality === 'ultra' ? 0.92 : 0.85;
 
                 scannerState.pages.push({
-                    dataUrl,
+                    dataUrl: finalCanvas.toDataURL('image/jpeg', jpegQuality),
                     rawCanvas,
                     cropPoints: cropPoints.map(p => ({ ...p })),
                     filter: 'original',
+                    paperSize: scannerState.paperSize,
                     width: finalCanvas.width,
                     height: finalCanvas.height
                 });
 
-                updatePagesSidebarUI(true);
-                showToast(`Page ${scannerState.pages.length} added (Original)`, 'success');
+                scannerState.autoCooldownUntil = performance.now() + AUTO_COOLDOWN_MS;
+                resetAutoCaptureProgress();
+
+                refreshAllPagesUI(true);
+                showToast(`Page ${scannerState.pages.length} captured`, 'success');
             } finally {
                 scannerState.isCapturing = false;
             }
@@ -795,20 +1024,31 @@
             for (const file of files) {
                 try {
                     const rawCanvas = await loadImageFileToCanvas(file);
-                    const detected = detectQuadFromCanvas(rawCanvas);
-                    const cropPoints = detected || [
-                        { x: 0.01, y: 0.01 },
-                        { x: 0.99, y: 0.01 },
-                        { x: 0.99, y: 0.99 },
-                        { x: 0.01, y: 0.99 }
-                    ];
+                    let cropPoints;
+                    if (scannerState.paperSize === 'FULL') {
+                        cropPoints = [
+                            { x: 0, y: 0 },
+                            { x: 1, y: 0 },
+                            { x: 1, y: 1 },
+                            { x: 0, y: 1 }
+                        ];
+                    } else {
+                        const detected = detectQuadFromCanvas(rawCanvas);
+                        cropPoints = detected || [
+                            { x: 0.01, y: 0.01 },
+                            { x: 0.99, y: 0.01 },
+                            { x: 0.99, y: 0.99 },
+                            { x: 0.01, y: 0.99 }
+                        ];
+                    }
                     const finalCanvas = buildWarpedFilteredCanvas(rawCanvas, cropPoints, 'original', 'export');
-                    const jpegQuality = scannerState.quality === 'ultra' ? 0.94 : 0.86;
+                    const jpegQuality = scannerState.quality === 'ultra' ? 0.92 : 0.85;
                     scannerState.pages.push({
                         dataUrl: finalCanvas.toDataURL('image/jpeg', jpegQuality),
                         rawCanvas,
                         cropPoints: cropPoints.map(p => ({ ...p })),
                         filter: 'original',
+                        paperSize: scannerState.paperSize,
                         width: finalCanvas.width,
                         height: finalCanvas.height
                     });
@@ -819,8 +1059,8 @@
             }
 
             if (added > 0) {
-                updatePagesSidebarUI(true);
-                showToast(`Imported ${added} page${added > 1 ? 's' : ''} (Click any page to Edit/Enhance)`, 'success');
+                refreshAllPagesUI(true);
+                showToast(`Added ${added} photo${added > 1 ? 's' : ''}`, 'success');
             }
         }
 
@@ -830,7 +1070,7 @@
                 const img = new Image();
                 img.onload = () => {
                     URL.revokeObjectURL(url);
-                    const maxDim = 2800;
+                    const maxDim = 2400;
                     let w = img.width, h = img.height;
                     if (w > h && w > maxDim) { h = Math.round(h * maxDim / w); w = maxDim; }
                     else if (h > maxDim) { w = Math.round(w * maxDim / h); h = maxDim; }
@@ -846,8 +1086,77 @@
         }
 
         // ==========================================
-        // OPTIONAL PAGE EDIT STAGE (CROP / ROTATE / ENHANCE)
+        // OPTIONAL PAGE EDIT + TOUCH MAGNIFIER LOUPE
         // ==========================================
+        function openPageEditor(idx, returnTo = 'camera') {
+            const pg = scannerState.pages[idx];
+            if (!pg) return;
+            stopCameraStream();
+
+            scannerState.editingPageIdx = idx;
+            scannerState.editReturnTo = returnTo;
+            scannerState.rawCanvas = pg.rawCanvas;
+            scannerState.cropPoints = pg.cropPoints.map(p => ({ ...p }));
+            scannerState.filter = pg.filter || 'original';
+            scannerState.previewMode = true;
+
+            document.getElementById('edit-page-title').textContent = `Edit Page ${idx + 1}`;
+            updateFilterButtonsUI();
+
+            document.getElementById('screen-camera').classList.add('hidden');
+            document.getElementById('screen-pages').classList.add('hidden');
+            document.getElementById('screen-pages').classList.remove('flex');
+            document.getElementById('screen-edit').classList.remove('hidden');
+            document.getElementById('screen-edit').classList.add('flex');
+
+            document.getElementById('scanner-crop-canvas').classList.add('hidden');
+            document.getElementById('scanner-preview-canvas').classList.remove('hidden');
+            document.getElementById('preview-toggle-label').textContent = 'Adjust Corners';
+            document.getElementById('preview-toggle-icon').className = 'fa-solid fa-crop-simple text-[11px]';
+
+            const prevC = document.getElementById('scanner-preview-canvas');
+            const img = new Image();
+            img.onload = () => {
+                prevC.width = img.width;
+                prevC.height = img.height;
+                prevC.getContext('2d').drawImage(img, 0, 0);
+            };
+            img.src = pg.dataUrl;
+        }
+
+        function cancelEditAndReturn() {
+            scannerState.editingPageIdx = -1;
+            if (scannerState.editReturnTo === 'pages') openPagesScreen();
+            else showCameraScreen();
+        }
+
+        function saveEditedPage() {
+            if (scannerState.editingPageIdx >= 0 && scannerState.rawCanvas && scannerState.cropPoints) {
+                const finalCanvas = buildWarpedFilteredCanvas(
+                    scannerState.rawCanvas,
+                    scannerState.cropPoints,
+                    scannerState.filter,
+                    'export'
+                );
+                const jpegQuality = scannerState.quality === 'ultra' ? 0.92 : 0.85;
+                const prevPage = scannerState.pages[scannerState.editingPageIdx];
+                scannerState.pages[scannerState.editingPageIdx] = {
+                    dataUrl: finalCanvas.toDataURL('image/jpeg', jpegQuality),
+                    rawCanvas: scannerState.rawCanvas,
+                    cropPoints: scannerState.cropPoints.map(p => ({ ...p })),
+                    filter: scannerState.filter,
+                    paperSize: prevPage?.paperSize || scannerState.paperSize,
+                    width: finalCanvas.width,
+                    height: finalCanvas.height
+                };
+                showToast(`Page ${scannerState.editingPageIdx + 1} updated`, 'success');
+            }
+            scannerState.editingPageIdx = -1;
+            refreshAllPagesUI(false);
+            if (scannerState.editReturnTo === 'pages') openPagesScreen();
+            else showCameraScreen();
+        }
+
         function renderCropCanvas() {
             const canvas = document.getElementById('scanner-crop-canvas');
             const raw = scannerState.rawCanvas;
@@ -863,8 +1172,9 @@
 
             const pts = scannerState.cropPoints.map(p => ({ x: p.x * canvas.width, y: p.y * canvas.height }));
 
+            // Darken outside crop region
             ctx.save();
-            ctx.fillStyle = 'rgba(2, 6, 23, 0.55)';
+            ctx.fillStyle = 'rgba(2, 6, 23, 0.58)';
             ctx.beginPath();
             ctx.rect(0, 0, canvas.width, canvas.height);
             ctx.moveTo(pts[0].x, pts[0].y);
@@ -875,9 +1185,11 @@
             ctx.fill('evenodd');
             ctx.restore();
 
+            // Crop outline
             ctx.save();
             ctx.strokeStyle = '#34d399';
-            ctx.lineWidth = Math.max(2.5, canvas.width / 240);
+            ctx.lineWidth = Math.max(3, canvas.width / 220);
+            ctx.lineJoin = 'round';
             ctx.beginPath();
             ctx.moveTo(pts[0].x, pts[0].y);
             ctx.lineTo(pts[1].x, pts[1].y);
@@ -886,17 +1198,64 @@
             ctx.closePath();
             ctx.stroke();
 
-            const r = Math.max(11, canvas.width / 44);
+            // Large mobile-friendly drag handles
+            const r = Math.max(16, canvas.width / 32);
             pts.forEach((pt, idx) => {
-                ctx.fillStyle = idx === scannerState.draggingIdx ? '#34d399' : '#4f46e5';
+                const active = idx === scannerState.draggingIdx;
+                ctx.fillStyle = active ? '#34d399' : '#4f46e5';
                 ctx.beginPath();
-                ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
+                ctx.arc(pt.x, pt.y, active ? r * 1.15 : r, 0, Math.PI * 2);
                 ctx.fill();
                 ctx.strokeStyle = '#ffffff';
-                ctx.lineWidth = 3;
+                ctx.lineWidth = Math.max(3, canvas.width / 240);
                 ctx.stroke();
             });
             ctx.restore();
+
+            // Mobile Touch Magnifier Loupe (keeps corner clearly visible above your finger!)
+            if (scannerState.draggingIdx !== -1) {
+                const pt = pts[scannerState.draggingIdx];
+                const loupeR = Math.max(canvas.width * 0.14, 85);
+                const offsetY = pt.y < loupeR * 2.5 ? loupeR * 1.85 : -loupeR * 1.85;
+                const lx = Math.max(loupeR + 10, Math.min(canvas.width - loupeR - 10, pt.x));
+                const ly = Math.max(loupeR + 10, Math.min(canvas.height - loupeR - 10, pt.y + offsetY));
+
+                const rawPtX = scannerState.cropPoints[scannerState.draggingIdx].x * raw.width;
+                const rawPtY = scannerState.cropPoints[scannerState.draggingIdx].y * raw.height;
+                const srcHalf = (loupeR / scale) / 2.2;
+
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(lx, ly, loupeR, 0, Math.PI * 2);
+                ctx.clip();
+
+                ctx.fillStyle = '#020617';
+                ctx.fillRect(lx - loupeR, ly - loupeR, loupeR * 2, loupeR * 2);
+                ctx.drawImage(
+                    raw,
+                    rawPtX - srcHalf, rawPtY - srcHalf, srcHalf * 2, srcHalf * 2,
+                    lx - loupeR, ly - loupeR, loupeR * 2, loupeR * 2
+                );
+
+                // Crosshair
+                ctx.strokeStyle = '#34d399';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(lx - loupeR * 0.35, ly);
+                ctx.lineTo(lx + loupeR * 0.35, ly);
+                ctx.moveTo(lx, ly - loupeR * 0.35);
+                ctx.lineTo(lx, ly + loupeR * 0.35);
+                ctx.stroke();
+                ctx.restore();
+
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(lx, ly, loupeR, 0, Math.PI * 2);
+                ctx.lineWidth = 4;
+                ctx.strokeStyle = '#34d399';
+                ctx.stroke();
+                ctx.restore();
+            }
         }
 
         let cropEventsBound = false;
@@ -916,7 +1275,7 @@
             canvas.addEventListener('pointerdown', (e) => {
                 if (scannerState.previewMode || !scannerState.cropPoints) return;
                 const pos = getNormPos(e);
-                let bestIdx = -1, bestDist = 0.095;
+                let bestIdx = -1, bestDist = 0.13; // Generous finger touch radius
                 scannerState.cropPoints.forEach((pt, idx) => {
                     const d = Math.hypot(pt.x - pos.x, pt.y - pos.y);
                     if (d < bestDist) { bestDist = d; bestIdx = idx; }
@@ -949,10 +1308,10 @@
             const detected = detectQuadFromCanvas(scannerState.rawCanvas);
             if (detected) {
                 scannerState.cropPoints = detected;
-                showToast('Paper edges detected!', 'success');
+                showToast('Edges detected', 'success');
             } else {
                 scannerState.cropPoints = getFixedNormalizedQuad(scannerState.rawCanvas.width, scannerState.rawCanvas.height, scannerState.paperSize);
-                showToast('Could not isolate edge; snapped to frame.', 'error');
+                showToast('Snapped to frame', 'error');
             }
             if (scannerState.previewMode) renderProcessedPreview();
             else renderCropCanvas();
@@ -996,56 +1355,26 @@
             else renderCropCanvas();
         }
 
-        function toggleEnhanceMenu() {
-            const menu = document.getElementById('scanner-enhance-menu');
-            if (menu) menu.classList.toggle('hidden');
-        }
-
-        document.addEventListener('click', (e) => {
-            const wrapper = document.getElementById('scanner-enhance-wrapper');
-            const menu = document.getElementById('scanner-enhance-menu');
-            if (wrapper && menu && !wrapper.contains(e.target)) {
-                menu.classList.add('hidden');
-            }
-        });
-
         function setEditFilter(filterName) {
             scannerState.filter = filterName;
             updateFilterButtonsUI();
-            const menu = document.getElementById('scanner-enhance-menu');
-            if (menu) menu.classList.add('hidden');
-
             if (!scannerState.previewMode) {
                 scannerState.previewMode = true;
                 document.getElementById('scanner-crop-canvas').classList.add('hidden');
                 document.getElementById('scanner-preview-canvas').classList.remove('hidden');
                 document.getElementById('preview-toggle-label').textContent = 'Adjust Corners';
+                document.getElementById('preview-toggle-icon').className = 'fa-solid fa-crop-simple text-[11px]';
             }
             renderProcessedPreview();
         }
 
         function updateFilterButtonsUI() {
-            const labelEl = document.getElementById('enhance-btn-label');
-            const toggleBtn = document.getElementById('btn-enhance-toggle');
-            if (labelEl && toggleBtn) {
-                if (scannerState.filter === 'auto') {
-                    labelEl.textContent = 'Enhance: Magic Color';
-                    toggleBtn.className = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-indigo-600 hover:bg-indigo-500 text-white border border-indigo-400 transition flex items-center gap-1.5';
-                } else if (scannerState.filter === 'bw') {
-                    labelEl.textContent = 'Enhance: Crisp B&W';
-                    toggleBtn.className = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-indigo-600 hover:bg-indigo-500 text-white border border-indigo-400 transition flex items-center gap-1.5';
-                } else {
-                    labelEl.textContent = 'Enhance (Optional)';
-                    toggleBtn.className = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 transition flex items-center gap-1.5';
-                }
-            }
-
             document.querySelectorAll('.scan-filter-btn').forEach(btn => {
                 const f = btn.getAttribute('data-filter');
                 if (f === scannerState.filter) {
-                    btn.className = 'scan-filter-btn w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-indigo-600 text-white flex items-center justify-between';
+                    btn.className = 'scan-filter-btn flex-1 py-2 rounded-lg text-[11px] font-bold bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow transition';
                 } else {
-                    btn.className = 'scan-filter-btn w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-slate-300 hover:bg-slate-800 flex items-center justify-between';
+                    btn.className = 'scan-filter-btn flex-1 py-2 rounded-lg text-[11px] font-bold text-slate-400 transition';
                 }
             });
         }
@@ -1055,15 +1384,19 @@
             const cropC = document.getElementById('scanner-crop-canvas');
             const prevC = document.getElementById('scanner-preview-canvas');
             const lbl = document.getElementById('preview-toggle-label');
+            const ico = document.getElementById('preview-toggle-icon');
+
             if (scannerState.previewMode) {
                 cropC.classList.add('hidden');
                 prevC.classList.remove('hidden');
                 lbl.textContent = 'Adjust Corners';
+                ico.className = 'fa-solid fa-crop-simple text-[11px]';
                 renderProcessedPreview();
             } else {
                 prevC.classList.add('hidden');
                 cropC.classList.remove('hidden');
                 lbl.textContent = 'Preview Result';
+                ico.className = 'fa-solid fa-eye text-[11px]';
                 renderCropCanvas();
             }
         }
@@ -1080,8 +1413,7 @@
         // PERSPECTIVE HOMOGRAPHY + BILINEAR WARP + ENHANCEMENT
         // ==========================================
         function solveHomography(srcPts, dstPts) {
-            const A = [];
-            const b = [];
+            const A = [], b = [];
             for (let i = 0; i < 4; i++) {
                 const sx = srcPts[i].x, sy = srcPts[i].y;
                 const dx = dstPts[i].x, dy = dstPts[i].y;
@@ -1125,14 +1457,22 @@
             const avgH = (leftH + rightH) / 2;
             let aspect = avgW / Math.max(1, avgH);
 
-            if (scannerState.paperSize !== 'FREE' && SCANNER_RATIOS[scannerState.paperSize]) {
+            const isExactFullFrame =
+                normPts[0].x <= 0.001 && normPts[0].y <= 0.001 &&
+                normPts[1].x >= 0.999 && normPts[1].y <= 0.001 &&
+                normPts[2].x >= 0.999 && normPts[2].y >= 0.999 &&
+                normPts[3].x <= 0.001 && normPts[3].y >= 0.999;
+
+            if (scannerState.paperSize !== 'FULL' && !isExactFullFrame && SCANNER_RATIOS[scannerState.paperSize]) {
                 const fixedRatio = SCANNER_RATIOS[scannerState.paperSize];
                 aspect = avgW > avgH ? (1 / fixedRatio) : fixedRatio;
+            } else if (isExactFullFrame) {
+                aspect = sw / Math.max(1, sh);
             }
 
             const longEdge = mode === 'preview'
-                ? 1100
-                : (scannerState.quality === 'ultra' ? 2800 : 2100);
+                ? 1000
+                : (scannerState.quality === 'ultra' ? 2400 : 1800);
 
             let outW, outH;
             if (aspect >= 1) {
@@ -1141,6 +1481,21 @@
             } else {
                 outH = longEdge;
                 outW = Math.max(100, Math.round(longEdge * aspect));
+            }
+
+            // Fast 100% Full-Frame copy (no cropping, exact photo ratio)
+            if (isExactFullFrame) {
+                const outCanvas = document.createElement('canvas');
+                outCanvas.width = outW;
+                outCanvas.height = outH;
+                const outCtx = outCanvas.getContext('2d', { willReadFrequently: true });
+                outCtx.drawImage(rawCanvas, 0, 0, outW, outH);
+                if (filterMode !== 'original') {
+                    const outImg = outCtx.getImageData(0, 0, outW, outH);
+                    applyDocumentEnhancement(outImg.data, outW, outH, filterMode);
+                    outCtx.putImageData(outImg, 0, 0);
+                }
+                return outCanvas;
             }
 
             const dstPts = [
@@ -1199,7 +1554,6 @@
             return outCanvas;
         }
 
-        // Fast O(W*H) Integral-Image Illumination Normalization & Document Filter
         function applyDocumentEnhancement(data, w, h, filterMode) {
             const n = w * h;
             const lum = new Uint8Array(n);
@@ -1264,166 +1618,136 @@
         }
 
         // ==========================================
-        // PAGE LIST SIDEBAR & MANAGEMENT
+        // MOBILE PAGES SCREEN & FILMSTRIP SYNC
         // ==========================================
-        function commitPendingPageEditIfAny() {
-            if (scannerState.editingPageIdx < 0 || !scannerState.rawCanvas || !scannerState.cropPoints) return;
-            const finalCanvas = buildWarpedFilteredCanvas(
-                scannerState.rawCanvas,
-                scannerState.cropPoints,
-                scannerState.filter,
-                'export'
-            );
-            const jpegQuality = scannerState.quality === 'ultra' ? 0.94 : 0.86;
-            const dataUrl = finalCanvas.toDataURL('image/jpeg', jpegQuality);
-
-            scannerState.pages[scannerState.editingPageIdx] = {
-                dataUrl,
-                rawCanvas: scannerState.rawCanvas,
-                cropPoints: scannerState.cropPoints.map(p => ({ ...p })),
-                filter: scannerState.filter,
-                width: finalCanvas.width,
-                height: finalCanvas.height
-            };
-        }
-
-        async function saveEditedPage() {
-            commitPendingPageEditIfAny();
-            updatePagesSidebarUI(false);
-            showToast('Page changes saved!', 'success');
-            await goToLiveCamera();
-        }
-
-        function loadPageForEditing(idx) {
-            const pg = scannerState.pages[idx];
-            if (!pg) return;
+        function openPagesScreen() {
             stopCameraStream();
-            scannerState.editingPageIdx = idx;
-            scannerState.rawCanvas = pg.rawCanvas;
-            scannerState.cropPoints = pg.cropPoints.map(p => ({ ...p }));
-            scannerState.filter = pg.filter || 'original';
-            scannerState.previewMode = true;
-            updateFilterButtonsUI();
-            updatePagesSidebarUI(false);
-
-            const menu = document.getElementById('scanner-enhance-menu');
-            if (menu) menu.classList.add('hidden');
-
-            document.getElementById('scanner-live-stage').classList.add('hidden');
-            document.getElementById('scanner-live-stage').classList.remove('flex');
-            document.getElementById('scanner-edit-stage').classList.remove('hidden');
-            document.getElementById('scanner-edit-stage').classList.add('flex');
-            document.getElementById('scanner-crop-canvas').classList.add('hidden');
-            document.getElementById('scanner-preview-canvas').classList.remove('hidden');
-            document.getElementById('preview-toggle-label').textContent = 'Adjust Corners';
-
-            const prevC = document.getElementById('scanner-preview-canvas');
-            const img = new Image();
-            img.onload = () => {
-                prevC.width = img.width;
-                prevC.height = img.height;
-                prevC.getContext('2d').drawImage(img, 0, 0);
-            };
-            img.src = pg.dataUrl;
+            document.getElementById('screen-camera').classList.add('hidden');
+            document.getElementById('screen-edit').classList.add('hidden');
+            document.getElementById('screen-edit').classList.remove('flex');
+            document.getElementById('screen-pages').classList.remove('hidden');
+            document.getElementById('screen-pages').classList.add('flex');
+            refreshAllPagesUI(false);
         }
 
-        function updatePagesSidebarUI(scrollToEnd = false) {
+        function closePagesScreen() {
+            showCameraScreen();
+        }
+
+        function refreshAllPagesUI(scrollFilmstrip = false) {
             const count = scannerState.pages.length;
-            const stripCount = document.getElementById('strip-page-count');
-            const strip = document.getElementById('scanner-pages-strip');
-            const btnDownload = document.getElementById('btn-sidebar-download');
-            const btnShare = document.getElementById('btn-sidebar-share');
-            const btnClear = document.getElementById('btn-clear-all');
 
-            if (stripCount) stripCount.textContent = count;
-            if (btnDownload) btnDownload.classList.toggle('opacity-50', count === 0);
-            if (btnShare) btnShare.classList.toggle('opacity-50', count === 0);
-            if (btnClear) btnClear.classList.toggle('hidden', count === 0);
+            // 1. Update bottom-left Stack Button on Camera
+            const stackImg = document.getElementById('stack-thumb-img');
+            const stackEmpty = document.getElementById('stack-empty-icon');
+            const stackBadge = document.getElementById('stack-count-badge');
 
-            if (!strip) return;
-
-            if (count === 0) {
-                strip.innerHTML = `
-                    <div class="flex-1 flex flex-col items-center justify-center text-center px-3 py-5 md:py-8 text-slate-500 border-2 border-dashed border-slate-800 rounded-xl w-full">
-                        <i class="fa-regular fa-file-image text-xl md:text-2xl mb-1.5 text-slate-600"></i>
-                        <p class="text-[11px] font-semibold text-slate-400">No pages scanned yet</p>
-                        <p class="text-[10px] text-slate-500 mt-0.5">Tap Capture to add Page 1</p>
-                    </div>
-                `;
-                return;
+            if (count > 0) {
+                stackImg.src = scannerState.pages[count - 1].dataUrl;
+                stackImg.classList.remove('hidden');
+                stackEmpty.classList.add('hidden');
+                stackBadge.textContent = count;
+                stackBadge.classList.remove('hidden');
+            } else {
+                stackImg.classList.add('hidden');
+                stackEmpty.classList.remove('hidden');
+                stackBadge.classList.add('hidden');
             }
 
-            strip.innerHTML = scannerState.pages.map((pg, idx) => {
-                const filterBadge = pg.filter === 'auto'
-                    ? '<span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-indigo-600/90 text-white">Magic Color</span>'
-                    : (pg.filter === 'bw'
-                        ? '<span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-slate-700 text-white">B&amp;W</span>'
-                        : '');
+            // 2. Update Floating Mini Filmstrip on Camera
+            const filmWrap = document.getElementById('camera-filmstrip-wrap');
+            const filmEl = document.getElementById('camera-filmstrip');
+            document.getElementById('filmstrip-count').textContent = count;
 
-                return `
-                <div class="relative shrink-0 w-32 md:w-full bg-slate-800 rounded-xl border ${scannerState.editingPageIdx === idx ? 'border-indigo-400 ring-2 ring-indigo-500' : 'border-slate-700'} overflow-hidden">
-                    <div class="relative bg-slate-950">
-                        <img src="${pg.dataUrl}" onclick="loadPageForEditing(${idx})" class="w-full h-24 md:h-40 object-contain cursor-pointer" alt="Page ${idx + 1}">
-                        <span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-slate-900/90 text-white border border-slate-700">Page ${idx + 1}</span>
-                        <button type="button" onclick="deleteScannedPage(${idx})" class="absolute top-1.5 right-1.5 w-6 h-6 rounded-md bg-rose-600/90 hover:bg-rose-500 text-white text-[10px] flex items-center justify-center shadow" title="Remove Page">
-                            <i class="fa-solid fa-trash"></i>
-                        </button>
-                        ${filterBadge ? `<div class="absolute bottom-1.5 left-1.5">${filterBadge}</div>` : ''}
-                    </div>
-                    <div class="flex items-center justify-between bg-slate-950 px-1.5 md:px-2 py-1 md:py-1.5 border-t border-slate-800">
-                        <button type="button" onclick="moveScannedPage(${idx}, -1)" class="text-[11px] text-slate-300 hover:text-white px-1 ${idx === 0 ? 'opacity-30 pointer-events-none' : ''}" title="Move Earlier"><i class="fa-solid fa-chevron-left md:hidden"></i><i class="fa-solid fa-chevron-up hidden md:inline"></i></button>
-                        <button type="button" onclick="loadPageForEditing(${idx})" class="text-[10px] md:text-[11px] text-indigo-300 hover:text-white font-bold truncate">Edit</button>
-                        <button type="button" onclick="moveScannedPage(${idx}, 1)" class="text-[11px] text-slate-300 hover:text-white px-1 ${idx === count - 1 ? 'opacity-30 pointer-events-none' : ''}" title="Move Later"><i class="fa-solid fa-chevron-right md:hidden"></i><i class="fa-solid fa-chevron-down hidden md:inline"></i></button>
-                    </div>
-                </div>
-                `;
-            }).join('');
+            if (count === 0) {
+                filmWrap.classList.add('hidden');
+                filmEl.innerHTML = '';
+            } else {
+                filmWrap.classList.remove('hidden');
+                filmEl.innerHTML = scannerState.pages.map((pg, idx) => `
+                    <button type="button" onclick="openPageEditor(${idx}, 'camera')" class="relative shrink-0 w-11 h-14 rounded-lg overflow-hidden border border-white/25 bg-slate-950 active:scale-95 transition">
+                        <img src="${pg.dataUrl}" class="w-full h-full object-cover" alt="Page ${idx + 1}">
+                        <span class="absolute bottom-0 inset-x-0 bg-black/75 text-[9px] font-extrabold text-white text-center leading-tight py-0.5">${idx + 1}</span>
+                    </button>
+                `).join('');
+                if (scrollFilmstrip) filmEl.scrollLeft = filmEl.scrollWidth;
+            }
 
-            if (scrollToEnd) {
-                strip.scrollTop = strip.scrollHeight;
-                strip.scrollLeft = strip.scrollWidth;
+            // 3. Update Full Pages & PDF Screen
+            document.getElementById('pages-screen-subtitle').textContent = `${count} page${count === 1 ? '' : 's'} ready`;
+            document.getElementById('btn-clear-all').classList.toggle('hidden', count === 0);
+
+            const btnDown = document.getElementById('btn-download-pdf');
+            const btnShare = document.getElementById('btn-share-pdf');
+            btnDown.classList.toggle('opacity-50', count === 0);
+            btnShare.classList.toggle('opacity-50', count === 0);
+            document.getElementById('btn-download-label').textContent =
+                count > 0 ? `Download ${count}-Page PDF` : 'Download PDF';
+
+            const grid = document.getElementById('pages-grid');
+            const emptyState = document.getElementById('pages-empty-state');
+
+            if (count === 0) {
+                grid.innerHTML = '';
+                emptyState.classList.remove('hidden');
+            } else {
+                emptyState.classList.add('hidden');
+                grid.innerHTML = scannerState.pages.map((pg, idx) => {
+                    const filterBadge = pg.filter === 'auto'
+                        ? '<span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-indigo-600 text-white">Magic Color</span>'
+                        : (pg.filter === 'bw'
+                            ? '<span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-slate-700 text-white">B&amp;W</span>'
+                            : '');
+
+                    return `
+                    <div class="bg-slate-900 rounded-2xl border border-slate-800 overflow-hidden flex flex-col shadow-lg">
+                        <div class="relative aspect-[3/4] bg-slate-950 flex items-center justify-center overflow-hidden" onclick="openPageEditor(${idx}, 'pages')">
+                            <img src="${pg.dataUrl}" class="w-full h-full object-contain" alt="Page ${idx + 1}">
+                            <span class="absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-black/80 text-white border border-white/15">Page ${idx + 1}</span>
+                            <button type="button" onclick="event.stopPropagation(); deleteScannedPage(${idx})" class="absolute top-2 right-2 w-7 h-7 rounded-full bg-rose-600/90 active:scale-90 text-white text-xs flex items-center justify-center shadow">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                            ${filterBadge ? `<div class="absolute bottom-2 left-2">${filterBadge}</div>` : ''}
+                        </div>
+                        <div class="flex items-center justify-between px-2 py-2 bg-slate-950/80 border-t border-slate-800">
+                            <button type="button" onclick="moveScannedPage(${idx}, -1)" class="w-8 h-7 rounded-lg bg-slate-800 text-slate-200 flex items-center justify-center active:scale-90 ${idx === 0 ? 'opacity-25 pointer-events-none' : ''}">
+                                <i class="fa-solid fa-chevron-left text-xs"></i>
+                            </button>
+                            <button type="button" onclick="openPageEditor(${idx}, 'pages')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold text-indigo-300 active:bg-white/10">
+                                Edit
+                            </button>
+                            <button type="button" onclick="moveScannedPage(${idx}, 1)" class="w-8 h-7 rounded-lg bg-slate-800 text-slate-200 flex items-center justify-center active:scale-90 ${idx === count - 1 ? 'opacity-25 pointer-events-none' : ''}">
+                                <i class="fa-solid fa-chevron-right text-xs"></i>
+                            </button>
+                        </div>
+                    </div>
+                    `;
+                }).join('');
             }
         }
 
         function deleteScannedPage(idx) {
             scannerState.pages.splice(idx, 1);
-            if (scannerState.editingPageIdx === idx) {
-                scannerState.editingPageIdx = -1;
-                updatePagesSidebarUI(false);
-                goToLiveCamera();
-                return;
-            }
-            if (scannerState.editingPageIdx > idx) {
-                scannerState.editingPageIdx--;
-            }
-            updatePagesSidebarUI(false);
+            refreshAllPagesUI(false);
         }
 
         function moveScannedPage(idx, dir) {
             const target = idx + dir;
             if (target < 0 || target >= scannerState.pages.length) return;
-            const tmp = scannerState.pages[idx];
-            scannerState.pages[idx] = scannerState.pages[target];
-            scannerState.pages[target] = tmp;
-
-            if (scannerState.editingPageIdx === idx) scannerState.editingPageIdx = target;
-            else if (scannerState.editingPageIdx === target) scannerState.editingPageIdx = idx;
-
-            updatePagesSidebarUI(false);
+            [scannerState.pages[idx], scannerState.pages[target]] = [scannerState.pages[target], scannerState.pages[idx]];
+            refreshAllPagesUI(false);
         }
 
         function clearAllPages() {
             if (!scannerState.pages.length) return;
             if (!confirm('Clear all scanned pages?')) return;
             scannerState.pages = [];
-            scannerState.editingPageIdx = -1;
-            updatePagesSidebarUI(false);
-            goToLiveCamera();
-            showToast('All pages cleared.', 'success');
+            refreshAllPagesUI(false);
+            showToast('Cleared all pages', 'success');
         }
 
         // ==========================================
-        // MULTI-PAGE HD PDF EXPORT & SHARE
+        // MULTI-PAGE HD PDF EXPORT & MOBILE SHARE
         // ==========================================
         function getCleanPdfFilename() {
             const raw = (document.getElementById('pdf-filename-input')?.value || '').trim().replace(/[\\/:*?"<>|]/g, '_');
@@ -1432,18 +1756,31 @@
 
         function buildMultiPagePdfBlob() {
             if (!window.jspdf || !window.jspdf.jsPDF) {
-                throw new Error('PDF library failed to load. Please refresh the page.');
+                throw new Error('PDF library failed to load. Please refresh.');
             }
             const { jsPDF } = window.jspdf;
             let pdf = null;
 
-            const baseDims = PDF_DIMENSIONS_MM[scannerState.paperSize] || PDF_DIMENSIONS_MM.A4;
-
             scannerState.pages.forEach((pg, idx) => {
+                const sizeKey = pg.paperSize || scannerState.paperSize;
                 const isLandscape = pg.width > pg.height;
-                const pageW = isLandscape ? baseDims.h : baseDims.w;
-                const pageH = isLandscape ? baseDims.w : baseDims.h;
                 const orientation = isLandscape ? 'l' : 'p';
+                let pageW, pageH;
+
+                if (sizeKey === 'FULL') {
+                    // Match PDF page to the exact photo ratio (zero white margins)
+                    if (isLandscape) {
+                        pageH = 210;
+                        pageW = 210 * (pg.width / pg.height);
+                    } else {
+                        pageW = 210;
+                        pageH = 210 * (pg.height / pg.width);
+                    }
+                } else {
+                    const baseDims = PDF_DIMENSIONS_MM[sizeKey] || PDF_DIMENSIONS_MM.A4;
+                    pageW = isLandscape ? baseDims.h : baseDims.w;
+                    pageH = isLandscape ? baseDims.w : baseDims.h;
+                }
 
                 if (idx === 0) {
                     pdf = new jsPDF({ orientation, unit: 'mm', format: [pageW, pageH], compress: true });
@@ -1451,27 +1788,27 @@
                     pdf.addPage([pageW, pageH], orientation);
                 }
 
-                // Fit proportionally inside page without stretching
-                const imgRatio = pg.width / pg.height;
-                const pageRatio = pageW / pageH;
-                let drawW = pageW, drawH = pageH, offX = 0, offY = 0;
-                if (imgRatio > pageRatio) {
-                    drawH = pageW / imgRatio;
-                    offY = (pageH - drawH) / 2;
+                if (sizeKey === 'FULL') {
+                    pdf.addImage(pg.dataUrl, 'JPEG', 0, 0, pageW, pageH, undefined, 'FAST');
                 } else {
-                    drawW = pageH * imgRatio;
-                    offX = (pageW - drawW) / 2;
+                    const imgRatio = pg.width / pg.height;
+                    const pageRatio = pageW / pageH;
+                    let drawW = pageW, drawH = pageH, offX = 0, offY = 0;
+                    if (imgRatio > pageRatio) {
+                        drawH = pageW / imgRatio;
+                        offY = (pageH - drawH) / 2;
+                    } else {
+                        drawW = pageH * imgRatio;
+                        offX = (pageW - drawW) / 2;
+                    }
+                    pdf.addImage(pg.dataUrl, 'JPEG', offX, offY, drawW, drawH, undefined, 'FAST');
                 }
-
-                pdf.addImage(pg.dataUrl, 'JPEG', offX, offY, drawW, drawH, undefined, 'FAST');
             });
 
             return pdf.output('blob');
         }
 
         function downloadCurrentScannedPdf() {
-            commitPendingPageEditIfAny();
-            updatePagesSidebarUI(false);
             if (scannerState.pages.length === 0) return showToast('Scan at least one page first.', 'error');
             try {
                 const blob = buildMultiPagePdfBlob();
@@ -1484,15 +1821,13 @@
                 a.click();
                 document.body.removeChild(a);
                 URL.revokeObjectURL(url);
-                showToast(`Downloaded ${filename} (${scannerState.pages.length} page${scannerState.pages.length > 1 ? 's' : ''})!`, 'success');
+                showToast(`Saved ${filename}`, 'success');
             } catch (e) {
                 showToast(e.message, 'error');
             }
         }
 
         async function shareCurrentScannedPdf() {
-            commitPendingPageEditIfAny();
-            updatePagesSidebarUI(false);
             if (scannerState.pages.length === 0) return showToast('Scan at least one page first.', 'error');
             try {
                 const blob = buildMultiPagePdfBlob();
