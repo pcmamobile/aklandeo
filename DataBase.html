@@ -213,9 +213,36 @@
         }
         
         /* SHORTER DATE INPUTS GLOBALLY */
-        .excel-input.date-input { max-width: 240px; cursor: pointer; }
+        .excel-input.date-input,
+        .excel-input.modal-date-input {
+            cursor: pointer;
+            padding: 8px 10px;
+            font-size: 13px;
+            flex: 1 1 auto;
+            min-width: 115px;
+        }
+        .excel-input-group .excel-input.date-input { max-width: 220px; }
         /* Billing & Nested Date Inputs */
-        .date-input-wrapper { position: relative; width: 100%; max-width: 240px; }
+        .date-input-wrapper {
+            position: relative;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            width: 100%;
+            max-width: 310px;
+        }
+        .inner-td .date-input-wrapper,
+        .billing-block .date-input-wrapper,
+        #contractModal .date-input-wrapper {
+            max-width: 100%;
+        }
+        .inner-td .date-input-wrapper .save-indicator,
+        .billing-block .date-input-wrapper .save-indicator,
+        [id^="followUpList_"] .date-input-wrapper .save-indicator {
+            position: static;
+            flex-shrink: 0;
+            margin-left: 2px;
+        }
 
         textarea.excel-input { min-height: 46px; resize: none; overflow: hidden; line-height: 1.5; padding-right: 14px; }
         .excel-input:focus {
@@ -448,20 +475,20 @@
 
                         <div>
                             <label class="block text-xs font-black uppercase text-[#1f4e79] mb-1">8. NTP</label>
-                            <div class="relative">
+                            <div class="date-input-wrapper max-w-full">
                                 <input type="text" id="nc_ntp" placeholder="Select Date" class="excel-input modal-date-input w-full" style="max-width: 100%;">
-                                <i class="fa-solid fa-calendar-days text-[#00b050] text-[18px] absolute right-4 top-1/2 transform -translate-y-1/2 pointer-events-none drop-shadow-md"></i>
+                                <button type="button" onclick="openDatePickerFromIcon(this)" title="Pick Date" class="shrink-0 p-1.5 rounded-lg hover:bg-emerald-100/80 transition-colors cursor-pointer flex items-center justify-center"><i class="fa-solid fa-calendar-days text-[#00b050] text-[20px] drop-shadow-md"></i></button>
                             </div>
                         </div>
 
                         <div>
                             <label class="block text-xs font-black uppercase text-[#1f4e79] mb-1">9. Expiry Date</label>
-                            <div class="relative">
+                            <div class="date-input-wrapper max-w-full">
                                 <input type="text" id="nc_expiry" placeholder="Select Date" class="excel-input modal-date-input w-full" style="max-width: 100%;">
-                                <i class="fa-solid fa-calendar-days text-[#00b050] text-[18px] absolute right-4 top-1/2 transform -translate-y-1/2 pointer-events-none drop-shadow-md"></i>
+                                <button type="button" onclick="openDatePickerFromIcon(this)" title="Pick Date" class="shrink-0 p-1.5 rounded-lg hover:bg-emerald-100/80 transition-colors cursor-pointer flex items-center justify-center"><i class="fa-solid fa-calendar-days text-[#00b050] text-[20px] drop-shadow-md"></i></button>
                             </div>
                         </div>
-                    </div>
+						</div>
 
                     <div class="flex justify-end gap-3 pt-2">
                         <button onclick="clearNewContractForm()" class="px-5 py-2.5 bg-white border-2 border-slate-300 rounded-xl font-black text-slate-600 hover:bg-slate-100 text-sm uppercase">Clear</button>
@@ -549,17 +576,17 @@
 
                             <div>
                                 <label class="block text-xs font-black uppercase text-[#1f4e79] mb-1">8. NTP</label>
-                                <div class="relative">
+                                <div class="date-input-wrapper max-w-full">
                                     <input type="text" id="ec_ntp" placeholder="Select Date" class="excel-input modal-date-input w-full" style="max-width: 100%;">
-                                    <i class="fa-solid fa-calendar-days text-[#00b050] text-[18px] absolute right-4 top-1/2 transform -translate-y-1/2 pointer-events-none drop-shadow-md"></i>
+                                    <button type="button" onclick="openDatePickerFromIcon(this)" title="Pick Date" class="shrink-0 p-1.5 rounded-lg hover:bg-emerald-100/80 transition-colors cursor-pointer flex items-center justify-center"><i class="fa-solid fa-calendar-days text-[#00b050] text-[20px] drop-shadow-md"></i></button>
                                 </div>
                             </div>
 
                             <div>
                                 <label class="block text-xs font-black uppercase text-[#1f4e79] mb-1">9. Expiry Date</label>
-                                <div class="relative">
+                                <div class="date-input-wrapper max-w-full">
                                     <input type="text" id="ec_expiry" placeholder="Select Date" class="excel-input modal-date-input w-full" style="max-width: 100%;">
-                                    <i class="fa-solid fa-calendar-days text-[#00b050] text-[18px] absolute right-4 top-1/2 transform -translate-y-1/2 pointer-events-none drop-shadow-md"></i>
+                                    <button type="button" onclick="openDatePickerFromIcon(this)" title="Pick Date" class="shrink-0 p-1.5 rounded-lg hover:bg-emerald-100/80 transition-colors cursor-pointer flex items-center justify-center"><i class="fa-solid fa-calendar-days text-[#00b050] text-[20px] drop-shadow-md"></i></button>
                                 </div>
                             </div>
                         </div>
@@ -667,6 +694,56 @@
 
     <!-- DATALISTS FOR SIMPLE DROPDOWNS -->
     <datalist id="dl_fund"></datalist>
+    <datalist id="dl_cte_year"></datalist>
+
+    <!-- UNWORKABLE DAYS PICKER MODAL -->
+    <div id="unworkableDaysModal" class="fixed inset-0 z-[400] hidden flex items-center justify-center bg-slate-900/70 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl w-full max-w-lg shadow-2xl border-t-8 border-[#5b9bd5] overflow-hidden m-4">
+            <!-- Header -->
+            <div class="px-6 py-4 bg-gradient-to-r from-[#e4effc] to-[#c9dff7] border-b border-[#a5c7f0] flex justify-between items-center">
+                <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 bg-gradient-to-br from-[#5b9bd5] to-[#1f4e79] rounded-lg flex items-center justify-center shadow text-white">
+                        <i class="fa-solid fa-cloud-rain text-xl"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-xl font-black text-[#1f4e79] uppercase tracking-wide leading-none">Select Unworkable Days</h2>
+                        <p id="unworkableModalSubtitle" class="text-xs font-black text-[#c55a11] mt-1 uppercase"></p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeUnworkableDaysModal()" class="text-rose-500 hover:text-white bg-white hover:bg-rose-600 rounded-lg p-2 transition-colors border border-rose-200 shadow-sm">
+                    <i class="fa-solid fa-xmark text-lg w-5 h-5 flex items-center justify-center"></i>
+                </button>
+            </div>
+
+            <!-- Days Grid -->
+            <div class="p-6 bg-[#f5f9ff]">
+                <div class="flex justify-between items-center mb-3">
+                    <span class="text-xs font-black uppercase text-[#1f4e79]">Click days to toggle selection:</span>
+                    <button type="button" onclick="clearUnworkableDaysSelection()" class="text-xs font-black uppercase text-rose-600 hover:underline">
+                        <i class="fa-solid fa-eraser mr-1"></i> Clear All
+                    </button>
+                </div>
+
+                <div id="unworkableDaysGrid" class="grid grid-cols-7 gap-2 mb-4">
+                    <!-- Day buttons injected via JS -->
+                </div>
+
+                <!-- Live Selected Preview -->
+                <div class="p-3 bg-amber-50 border-2 border-amber-300 rounded-xl">
+                    <span class="block text-[11px] font-black uppercase text-[#c55a11] mb-1">Selected Unworkable Days:</span>
+                    <div id="unworkableModalPreview" class="text-sm font-black text-[#1f4e79] break-words">None selected</div>
+                </div>
+            </div>
+
+            <!-- Footer Buttons -->
+            <div class="px-6 py-4 bg-white border-t border-slate-200 flex justify-end gap-3">
+                <button type="button" onclick="closeUnworkableDaysModal()" class="px-5 py-2 bg-white border-2 border-slate-300 rounded-xl font-black text-slate-600 hover:bg-slate-100 text-xs uppercase">Cancel</button>
+                <button type="button" onclick="saveUnworkableDaysModal()" class="btn-vo px-6 py-2 text-xs flex items-center gap-2">
+                    <i class="fa-solid fa-check"></i> Save / Done
+                </button>
+            </div>
+        </div>
+    </div>
 
     <script>
         /************************************************************************
@@ -815,7 +892,44 @@
 
         // BEAUTIFUL 3D FONT-AWESOME ICONS
         const ICON_DROPDOWN = `<i class="fa-solid fa-circle-chevron-down text-[#ff9d5c] text-[18px] absolute right-4 top-1/2 transform -translate-y-1/2 pointer-events-none drop-shadow-md"></i>`;
-        const ICON_DATE = `<i class="fa-solid fa-calendar-days text-[#00b050] text-[18px] absolute right-4 top-1/2 transform -translate-y-1/2 pointer-events-none drop-shadow-md"></i>`;
+        const ICON_DATE = `<button type="button" onclick="openDatePickerFromIcon(this)" title="Pick Date" class="shrink-0 p-1.5 rounded-lg hover:bg-emerald-100/80 transition-colors cursor-pointer flex items-center justify-center"><i class="fa-solid fa-calendar-days text-[#00b050] text-[20px] drop-shadow-md"></i></button>`;
+
+        function openDatePickerFromIcon(btn) {
+            const wrapper = btn.closest('.date-input-wrapper');
+            if (!wrapper) return;
+            const input = wrapper.querySelector('.date-input, .modal-date-input');
+            if (input) {
+                if (input._flatpickr) input._flatpickr.open();
+                else input.focus();
+            }
+        }
+
+        function initDatePickers(targets, triggerChange = true) {
+            if (!targets || (targets.length !== undefined && targets.length === 0)) return;
+            flatpickr(targets, {
+                dateFormat: "M d, Y",
+                allowInput: true,
+                onReady: function(selectedDates, dateStr, instance) {
+                    if (instance.calendarContainer.querySelector('.fp-clear-btn')) return;
+                    const footer = document.createElement('div');
+                    footer.className = 'p-2 border-t border-slate-200 bg-slate-50 flex justify-end';
+                    footer.innerHTML = `<button type="button" class="fp-clear-btn px-3 py-1 bg-rose-500 hover:bg-rose-600 text-white text-xs font-black uppercase rounded-md shadow-sm transition-colors cursor-pointer"><i class="fa-solid fa-eraser mr-1"></i> Clear Date</button>`;
+                    footer.querySelector('.fp-clear-btn').addEventListener('click', function() {
+                        instance.clear(false);
+                        instance.close();
+                        if (triggerChange) {
+                            instance.element.dispatchEvent(new Event('change', { bubbles: true }));
+                        }
+                    });
+                    instance.calendarContainer.appendChild(footer);
+                },
+                onChange: function(d, s, instance) {
+                    if (triggerChange) {
+                        instance.element.dispatchEvent(new Event('change', { bubbles: true }));
+                    }
+                }
+            });
+        }
 
         // GLOBAL STATE
         let serverData = null;
@@ -989,6 +1103,9 @@
             window.dropdownLists.contractors = Array.from(cs).sort();
             window.dropdownLists.funds = Array.from(fs).sort();
             document.getElementById('dl_fund').innerHTML = Array.from(fs).map(v=>`<option value="${v}">`).join('');
+            const curYr = new Date().getFullYear();
+            const yrOpts = [curYr - 2, curYr - 1, curYr, curYr + 1];
+            document.getElementById('dl_cte_year').innerHTML = yrOpts.map(y => `<option value="${y}">`).join('');
         }
 
         function processData() {
@@ -1121,7 +1238,7 @@
 
         function formatDt(v) {
             if(!v) return ''; const d = new Date(v); if (isNaN(d.getTime())) return '';
-            const months = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+            const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
             return `${months[d.getMonth()]} ${String(d.getDate()).padStart(2,'0')}, ${d.getFullYear()}`;
         }
 
@@ -1450,7 +1567,7 @@
                                     <button onclick="addFollowUpRow('${cid}')" class="bg-[#5b9bd5] text-white text-[10px] font-black px-2 py-1 rounded shadow">ADD DATE</button>
                                 </div>
                                 <div id="followUpList_${cid}" class="flex flex-col gap-2">
-                                    ${window[`fu_${cid}`].map((d, index) => `<div class="flex gap-2 items-center"><div class="relative date-input-wrapper w-[240px]"><input type="text" class="date-input excel-input w-full" placeholder="Select Date" value="${formatDt(d)}" onchange="saveDynamicArray('DATE', 'Follow Up Letter', '${cid}', 'followUpList_${cid}', ' / ')">${ICON_DATE}<i id="icon_dyn_fu_${cid}_${index}" class="fa-solid fa-check save-indicator hidden" style="right: -24px;"></i></div><button onclick="this.parentElement.remove(); saveDynamicArray('DATE', 'Follow Up Letter', '${cid}', 'followUpList_${cid}', ' / ')" class="text-rose-500 hover:text-rose-700 bg-white px-3 py-2 rounded-lg shadow border border-rose-200"><i class="fa-solid fa-trash"></i></button></div>`).join('')}
+                                    ${window[`fu_${cid}`].map((d, index) => `<div class="flex gap-2 items-center"><div class="date-input-wrapper w-[300px]"><input type="text" class="date-input excel-input w-full" placeholder="Select Date" value="${formatDt(d)}" onchange="saveDynamicArray('DATE', 'Follow Up Letter', '${cid}', 'followUpList_${cid}', ' / ')">${ICON_DATE}<i id="icon_dyn_fu_${cid}_${index}" class="fa-solid fa-check save-indicator hidden"></i></div><button onclick="this.parentElement.remove(); saveDynamicArray('DATE', 'Follow Up Letter', '${cid}', 'followUpList_${cid}', ' / ')" class="text-rose-500 hover:text-rose-700 bg-white px-3 py-2 rounded-lg shadow border border-rose-200"><i class="fa-solid fa-trash"></i></button></div>`).join('')}
                                 </div>
                             </div>
 
@@ -1482,12 +1599,12 @@
                     <div id="content-${cid}-VO" class="hidden flex flex-col gap-4 max-w-6xl mx-auto w-full">
                         <h3 class="font-black text-xl uppercase text-[#2f5597] mb-2 text-center">VARIATION ORDERS (VO)</h3>
                         <div class="inner-table border-[#5b9bd5] flex flex-col">
-                            <div class="overflow-y-auto max-h-[350px] custom-scrollbar w-full">
-                                <table class="w-full text-left border-collapse bg-white relative">
+                            <div class="overflow-auto max-h-[350px] custom-scrollbar w-full">
+                                <table class="w-full text-left border-collapse bg-white relative min-w-[900px]">
                                     <thead class="sticky top-0 z-20">
                                         <tr class="bg-gradient-to-b from-[#f2f2f2] to-[#d9d9d9] text-black shadow-sm">
-                                            <th class="inner-th w-[22%] text-center border-r border-[#d9d9d9]"># VO (Amount Php)</th>
-                                            <th class="inner-th w-[22%] border-r border-[#d9d9d9]">VO DATE</th>
+                                            <th class="inner-th w-[20%] text-center border-r border-[#d9d9d9]"># VO (Amount Php)</th>
+                                            <th class="inner-th w-[24%] min-w-[220px] border-r border-[#d9d9d9]">VO DATE</th>
                                             <th class="inner-th w-[12%] border-r border-[#d9d9d9]">VO ADD. DAYS</th>
                                             <th class="inner-th w-[44%] border-r-0">VO REMARKS</th>
                                         </tr>
@@ -1509,28 +1626,28 @@
                     </div>
 
                     <!-- WSO TAB -->
-                    <div id="content-${cid}-WSO" class="hidden flex flex-col gap-8 max-w-5xl mx-auto w-full">
+                    <div id="content-${cid}-WSO" class="hidden flex flex-col gap-8 max-w-7xl mx-auto w-full">
                         <div>
                             <h3 class="font-black text-xl uppercase text-[#ffc000] drop-shadow-sm mb-3 text-center">WORK SUSPENSION (WSO/WRO)</h3>
                             <div class="inner-table border-amber flex flex-col">
-                                <div class="overflow-y-auto max-h-[350px] custom-scrollbar w-full">
-                                    <table class="w-full text-left border-collapse bg-white relative">
+                                <div class="overflow-auto max-h-[350px] custom-scrollbar w-full">
+                                    <table class="w-full text-left border-collapse bg-white relative min-w-[1000px]">
                                         <thead class="sticky top-0 z-20">
                                             <tr class="bg-gradient-to-b from-[#ffeb9c] to-[#ffc000] text-black shadow-sm">
-                                                <th class="inner-th w-[10%] text-center border-r border-[#d9d9d9]">WSO #</th>
-                                                <th class="inner-th w-[20%] border-r border-[#d9d9d9]">WSO DATE</th>
-                                                <th class="inner-th w-[35%] border-r border-[#d9d9d9]">WSO REASON</th>
-                                                <th class="inner-th w-[15%] border-r border-[#d9d9d9]">CWSO1a Date</th>
-                                                <th class="inner-th w-[20%] border-r-0">WRO Date</th>
+                                                <th class="inner-th w-[8%] text-center border-r border-[#d9d9d9]">WSO #</th>
+                                                <th class="inner-th w-[21%] min-w-[220px] border-r border-[#d9d9d9]">WSO DATE</th>
+                                                <th class="inner-th w-[29%] border-r border-[#d9d9d9]">WSO REASON</th>
+                                                <th class="inner-th w-[21%] min-w-[220px] border-r border-[#d9d9d9]">CWSO1a Date</th>
+                                                <th class="inner-th w-[21%] min-w-[220px] border-r-0">WRO Date</th>
                                             </tr>
                                         </thead>
                                         <tbody>
                                             ${[1,2,3,4,5].map(i => `
                                                 <tr id="wso_tr_${cid}_${i}" class="${i > window[`maxWso_${cid}`] ? 'hidden' : ''}">
                                                     <td class="inner-td font-black text-[#c55a11] text-center bg-amber-50">WSO ${i}</td>
-                                                    <td class="inner-td"><div class="relative date-input-wrapper w-full"><input type="text" data-sync-tab="WSO_WRO_CTE" data-sync-header="WSO${i} Date" data-sync-type="date" placeholder="Select Date" value="${formatDt(getExtMapValue(cid,'WSO_WRO_CTE',`WSO${i} Date`))}" onchange="autoSaveField('WSO_WRO_CTE', 'WSO${i} Date', this, false, true)" class="date-input w-full excel-input">${ICON_DATE}<i id="icon_${cid.replace(/[^a-zA-Z0-9]/g,'')}_WSO_WRO_CTE_WSO${i}Date" class="fa-solid fa-check save-indicator hidden"></i></div></td>
+                                                    <td class="inner-td"><div class="relative date-input-wrapper w-full"><input type="text" id="wso_date_${cid}_${i}" data-sync-tab="WSO_WRO_CTE" data-sync-header="WSO${i} Date" data-sync-type="date" placeholder="Select Date" value="${formatDt(getExtMapValue(cid,'WSO_WRO_CTE',`WSO${i} Date`))}" oninput="refreshCteRemarksDropdowns('${cid}')" onchange="autoSaveField('WSO_WRO_CTE', 'WSO${i} Date', this, false, true); refreshCteRemarksDropdowns('${cid}')" class="date-input w-full excel-input">${ICON_DATE}<i id="icon_${cid.replace(/[^a-zA-Z0-9]/g,'')}_WSO_WRO_CTE_WSO${i}Date" class="fa-solid fa-check save-indicator hidden"></i></div></td>
                                                     <td class="inner-td"><div class="relative"><textarea data-sync-tab="WSO_WRO_CTE" data-sync-header="WSO${i} Reason" data-sync-type="text" oninput="autoExpand(this); autoSaveField('WSO_WRO_CTE', 'WSO${i} Reason', this, false, false)" class="w-full excel-input resize-y" rows="1">${getExtMapValue(cid,'WSO_WRO_CTE',`WSO${i} Reason`)}</textarea><i id="icon_${cid.replace(/[^a-zA-Z0-9]/g,'')}_WSO_WRO_CTE_WSO${i}Reason" class="fa-solid fa-check save-indicator hidden" style="right: 8px; top: 50%;"></i></div></td>
-                                                    <td class="inner-td"><div class="relative date-input-wrapper w-full"><input type="text" data-sync-tab="WSO_WRO_CTE" data-sync-header="CWSO${i}a Date" data-sync-type="date" placeholder="Select Date" value="${formatDt(getExtMapValue(cid,'WSO_WRO_CTE',`CWSO${i}a Date`))}" onchange="autoSaveField('WSO_WRO_CTE', 'CWSO${i}a Date', this, false, true)" class="date-input w-full excel-input">${ICON_DATE}<i id="icon_${cid.replace(/[^a-zA-Z0-9]/g,'')}_WSO_WRO_CTE_CWSO${i}aDate" class="fa-solid fa-check save-indicator hidden"></i></div></td>
+                                                    <td class="inner-td"><div class="relative date-input-wrapper w-full"><input type="text" id="cwso_date_${cid}_${i}" data-sync-tab="WSO_WRO_CTE" data-sync-header="CWSO${i}a Date" data-sync-type="date" placeholder="Select Date" value="${formatDt(getExtMapValue(cid,'WSO_WRO_CTE',`CWSO${i}a Date`))}" oninput="refreshCteRemarksDropdowns('${cid}')" onchange="autoSaveField('WSO_WRO_CTE', 'CWSO${i}a Date', this, false, true); refreshCteRemarksDropdowns('${cid}')" class="date-input w-full excel-input">${ICON_DATE}<i id="icon_${cid.replace(/[^a-zA-Z0-9]/g,'')}_WSO_WRO_CTE_CWSO${i}aDate" class="fa-solid fa-check save-indicator hidden"></i></div></td>
                                                     <td class="inner-td border-r-0"><div class="relative date-input-wrapper w-full"><input type="text" data-sync-tab="WSO_WRO_CTE" data-sync-header="WRO${i} Date" data-sync-type="date" placeholder="Select Date" value="${formatDt(getExtMapValue(cid,'WSO_WRO_CTE',`WRO${i} Date`))}" onchange="autoSaveField('WSO_WRO_CTE', 'WRO${i} Date', this, false, true)" class="date-input w-full excel-input">${ICON_DATE}<i id="icon_${cid.replace(/[^a-zA-Z0-9]/g,'')}_WSO_WRO_CTE_WRO${i}Date" class="fa-solid fa-check save-indicator hidden"></i></div></td>
                                                 </tr>
                                             `).join('')}
@@ -1558,7 +1675,7 @@
                                                 <tr id="cte_tr_${cid}_${i}" class="${i > window[`maxCte_${cid}`] ? 'hidden' : ''}">
                                                     <td class="inner-td font-black text-[#c55a11] text-center bg-amber-50">CTE ${i}</td>
                                                     <td class="inner-td"><div class="relative"><input type="text" data-sync-tab="WSO_WRO_CTE" data-sync-header="CTE${i}" data-sync-type="text" value="${getExtMapValue(cid,'WSO_WRO_CTE',`CTE${i}`)}" onchange="autoSaveField('WSO_WRO_CTE', 'CTE${i}', this, false, false)" class="w-full excel-input text-center"><i id="icon_${cid.replace(/[^a-zA-Z0-9]/g,'')}_WSO_WRO_CTE_CTE${i}" class="fa-solid fa-check save-indicator hidden" style="right: 8px;"></i></div></td>
-                                                    <td class="inner-td border-r-0"><div class="relative"><textarea data-sync-tab="WSO_WRO_CTE" data-sync-header="CTE${i} Remarks" data-sync-type="text" oninput="autoExpand(this); autoSaveField('WSO_WRO_CTE', 'CTE${i} Remarks', this, false, false)" class="w-full excel-input resize-y" rows="1">${getExtMapValue(cid,'WSO_WRO_CTE',`CTE${i} Remarks`)}</textarea><i id="icon_${cid.replace(/[^a-zA-Z0-9]/g,'')}_WSO_WRO_CTE_CTE${i}Remarks" class="fa-solid fa-check save-indicator hidden" style="right: 8px; top: 50%;"></i></div></td>
+                                                    <td class="inner-td border-r-0"><div class="relative"><select id="cte_rem_${cid}_${i}" data-sync-tab="WSO_WRO_CTE" data-sync-header="CTE${i} Remarks" data-sync-type="cte-remark" data-cte-idx="${i}" onchange="handleCteRemarkChange('${cid}', ${i})" class="w-full excel-input appearance-none pr-14">${buildCteRemarksOptionsHtml(cid, getExtMapValue(cid,'WSO_WRO_CTE',`CTE${i} Remarks`))}</select>${ICON_DROPDOWN}<i id="icon_${cid.replace(/[^a-zA-Z0-9]/g,'')}_WSO_WRO_CTE_CTE${i}Remarks" class="fa-solid fa-check save-indicator hidden" style="right: 40px; top: 14px;"></i></div>${buildCteWeatherBoxHtml(cid, i, getExtMapValue(cid,'WSO_WRO_CTE',`CTE${i} Remarks`))}</td>
                                                 </tr>
                                             `).join('')}
                                         </tbody>
@@ -1582,7 +1699,7 @@
                             <h3 class="text-[#1f4e79] font-black text-2xl uppercase tracking-wide">Financial Billing Records</h3>
                             <button onclick="increaseBillingLimit('${cid}')" class="btn-wso px-6 py-2 text-sm shadow-md">Show Previous Month</button>
                         </div>
-                        <div id="billing-container-${cid}" class="space-y-6 w-full max-w-5xl"></div>
+                        <div id="billing-container-${cid}" class="space-y-6 w-full max-w-6xl"></div>
                     </div>
 
                     <!-- HISTORY TAB -->
@@ -1599,10 +1716,7 @@
             `;
             container.innerHTML = html;
             
-            flatpickr(container.querySelectorAll('.date-input'), {
-                dateFormat: "F d, Y", allowInput: true,
-                onChange: function(d, s, i) { i.element.dispatchEvent(new Event('change', { bubbles: true })); }
-            });
+            initDatePickers(container.querySelectorAll('.date-input'), true);
             lucide.createIcons();
         }
 
@@ -1686,6 +1800,322 @@
         }
 
         // ==========================================
+        // DYNAMIC CTE REMARKS & WEATHER DAYS LOGIC
+        // ==========================================
+        const CTE_MONTHS = [
+            "January", "February", "March", "April", "May", "June",
+            "July", "August", "September", "October", "November", "December"
+        ];
+        let activeUnworkableModal = null;
+
+        function escapeHtmlAttr(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/"/g, '&quot;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+        }
+
+        function parseCteRemarkValue(rawVal) {
+            const str = String(rawVal || '').trim();
+            if (str === 'due to Weather' || str.startsWith('due to Weather |')) {
+                let month = '';
+                let year = '';
+                let days = [];
+                if (str.includes('|')) {
+                    const afterPipe = str.split('|').slice(1).join('|').trim();
+                    const colonIdx = afterPipe.indexOf(':');
+                    const monthYearPart = (colonIdx > -1 ? afterPipe.slice(0, colonIdx) : afterPipe).trim();
+                    const daysPart = colonIdx > -1 ? afterPipe.slice(colonIdx + 1).trim() : '';
+
+                    const tokens = monthYearPart.split(/\s+/).filter(Boolean);
+                    if (tokens.length >= 1 && CTE_MONTHS.includes(tokens[0])) {
+                        month = tokens[0];
+                    }
+                    if (tokens.length >= 2 && /^\d{4}$/.test(tokens[1])) {
+                        year = tokens[1];
+                    }
+                    if (daysPart) {
+                        days = Array.from(new Set(
+                            daysPart.split(',')
+                                .map(d => parseInt(d.trim(), 10))
+                                .filter(n => !isNaN(n) && n >= 1 && n <= 31)
+                        )).sort((a, b) => a - b);
+                    }
+                }
+                return { base: 'due to Weather', isWeather: true, month, year, days };
+            }
+            return { base: str, isWeather: false, month: '', year: '', days: [] };
+        }
+
+        function getDaysInMonth(monthName, yearVal) {
+            const mIdx = CTE_MONTHS.indexOf(monthName);
+            const yr = parseInt(yearVal, 10);
+            if (mIdx < 0 || isNaN(yr) || yr < 1900 || yr > 2999) return 31;
+            return new Date(yr, mIdx + 1, 0).getDate();
+        }
+
+        function formatCteWeatherRemark(month, year, daysArr) {
+            const m = String(month || '').trim();
+            const y = String(year || '').trim();
+            const sorted = Array.from(new Set(
+                (daysArr || []).map(Number).filter(n => !isNaN(n) && n >= 1 && n <= 31)
+            )).sort((a, b) => a - b);
+
+            if (!m) return 'due to Weather';
+            const myLabel = y ? `${m} ${y}` : m;
+            if (sorted.length > 0) return `due to Weather | ${myLabel}: ${sorted.join(', ')}`;
+            return `due to Weather | ${myLabel}`;
+        }
+
+        function getAvailableCteRemarksOptions(cid, readFromDom = false) {
+            const opts = [];
+            for (let i = 1; i <= 5; i++) {
+                let wsoDateVal = '';
+                let cwsoDateVal = '';
+                if (readFromDom) {
+                    const wsoEl = document.getElementById(`wso_date_${cid}_${i}`);
+                    const cwsoEl = document.getElementById(`cwso_date_${cid}_${i}`);
+                    wsoDateVal = wsoEl ? wsoEl.value : getExtMapValue(cid, 'WSO_WRO_CTE', `WSO${i} Date`);
+                    cwsoDateVal = cwsoEl ? cwsoEl.value : getExtMapValue(cid, 'WSO_WRO_CTE', `CWSO${i}a Date`);
+                } else {
+                    wsoDateVal = getExtMapValue(cid, 'WSO_WRO_CTE', `WSO${i} Date`);
+                    cwsoDateVal = getExtMapValue(cid, 'WSO_WRO_CTE', `CWSO${i}a Date`);
+                }
+                if (String(wsoDateVal || '').trim() !== '') opts.push(`due to WSO${i}`);
+                if (String(cwsoDateVal || '').trim() !== '') opts.push(`due to CWSO${i}a`);
+            }
+            opts.push('due to Weather');
+            return opts;
+        }
+
+        function buildCteRemarksOptionsHtml(cid, currentVal = '', readFromDom = false) {
+            const val = parseCteRemarkValue(currentVal).base;
+            const opts = getAvailableCteRemarksOptions(cid, readFromDom);
+            let html = `<option value="" ${val === '' ? 'selected' : ''}>-- Select --</option>`;
+            opts.forEach(o => {
+                html += `<option value="${escapeHtmlAttr(o)}" ${val === o ? 'selected' : ''}>${escapeHtmlAttr(o)}</option>`;
+            });
+            if (val !== '' && !opts.includes(val)) {
+                html += `<option value="${escapeHtmlAttr(val)}" selected>${escapeHtmlAttr(val)} (Legacy Data)</option>`;
+            }
+            return html;
+        }
+
+        function buildCteWeatherBoxHtml(cid, i, rawVal) {
+            const parsed = parseCteRemarkValue(rawVal);
+            const monthOpts = `<option value="" ${parsed.month === '' ? 'selected' : ''}>-- Month --</option>` +
+                CTE_MONTHS.map(m => `<option value="${m}" ${parsed.month === m ? 'selected' : ''}>${m}</option>`).join('');
+            const daysCsv = parsed.days.join(',');
+            const summaryText = parsed.days.length
+                ? `Unworkable Days (${parsed.days.length}): ${parsed.days.join(', ')}`
+                : '';
+
+            return `
+                <div id="cte_weather_box_${cid}_${i}" class="${parsed.isWeather ? '' : 'hidden'} mt-2 p-2.5 bg-blue-50/80 border border-[#a5c7f0] rounded-xl">
+                    <input type="hidden" id="cte_w_days_${cid}_${i}" value="${daysCsv}">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="relative flex-1 min-w-[140px]">
+                            <select id="cte_w_month_${cid}_${i}" onchange="handleCteWeatherMonthYearChange('${cid}', ${i})" class="w-full excel-input appearance-none py-2 text-xs pr-9">
+                                ${monthOpts}
+                            </select>
+                            <i class="fa-solid fa-circle-chevron-down text-[#ff9d5c] text-[14px] absolute right-3 top-1/2 transform -translate-y-1/2 pointer-events-none"></i>
+                        </div>
+                        <div class="relative w-[130px]">
+                            <input type="text" id="cte_w_year_${cid}_${i}" list="dl_cte_year" maxlength="4" placeholder="Year" value="${escapeHtmlAttr(parsed.year)}" onchange="handleCteWeatherMonthYearChange('${cid}', ${i})" style="padding: 8px 10px;" class="w-full excel-input text-xs text-center">
+                        </div>
+                        <div id="cte_w_btn_wrap_${cid}_${i}" class="${parsed.month ? '' : 'hidden'}">
+                            <button type="button" onclick="openUnworkableDaysModal('${cid}', ${i})" class="bg-gradient-to-b from-[#5b9bd5] to-[#2f5597] hover:brightness-110 text-white font-black text-xs px-3 py-2 rounded-lg shadow border border-[#1f4e79] uppercase whitespace-nowrap transition-all">
+                                <i class="fa-solid fa-calendar-check mr-1"></i> Add Unworkable Days
+                            </button>
+                        </div>
+                    </div>
+                    <div id="cte_w_summary_${cid}_${i}" class="${parsed.days.length ? '' : 'hidden'} mt-2 px-3 py-1.5 bg-amber-50 border border-amber-300 rounded-lg text-xs font-black text-[#833c0c] break-words">
+                        ${escapeHtmlAttr(summaryText)}
+                    </div>
+                </div>
+            `;
+        }
+
+        function refreshCteRemarksDropdowns(cid) {
+            const optsKeyBase = getAvailableCteRemarksOptions(cid, true).join('|');
+            for (let i = 1; i <= 20; i++) {
+                const sel = document.getElementById(`cte_rem_${cid}_${i}`);
+                if (!sel || document.activeElement === sel) continue;
+                const currentVal = sel.value;
+                sel.innerHTML = buildCteRemarksOptionsHtml(cid, currentVal, true);
+                sel.value = currentVal;
+                sel.dataset.lastOptionsKey = optsKeyBase + '||' + currentVal;
+            }
+        }
+
+        function handleCteRemarkChange(cid, i) {
+            const sel = document.getElementById(`cte_rem_${cid}_${i}`);
+            const box = document.getElementById(`cte_weather_box_${cid}_${i}`);
+            const yearEl = document.getElementById(`cte_w_year_${cid}_${i}`);
+            const iconId = `icon_${cid.replace(/[^a-zA-Z0-9]/g,'')}_WSO_WRO_CTE_CTE${i}Remarks`;
+            if (!sel) return;
+
+            if (sel.value === 'due to Weather') {
+                if (box) box.classList.remove('hidden');
+                if (yearEl && !yearEl.value.trim()) {
+                    yearEl.value = String(new Date().getFullYear());
+                }
+                saveCteWeatherRemark(cid, i);
+            } else {
+                if (box) box.classList.add('hidden');
+                queueSave('WSO_WRO_CTE', `CTE${i} Remarks`, sel.value, cid, [iconId]);
+            }
+        }
+
+        function handleCteWeatherMonthYearChange(cid, i) {
+            const monthEl = document.getElementById(`cte_w_month_${cid}_${i}`);
+            const yearEl = document.getElementById(`cte_w_year_${cid}_${i}`);
+            const daysEl = document.getElementById(`cte_w_days_${cid}_${i}`);
+            const btnWrap = document.getElementById(`cte_w_btn_wrap_${cid}_${i}`);
+            if (!monthEl || !yearEl || !daysEl) return;
+
+            // Keep only digits in Year input
+            yearEl.value = yearEl.value.replace(/[^\d]/g, '').slice(0, 4);
+            const month = monthEl.value;
+
+            if (month) {
+                if (!yearEl.value.trim()) yearEl.value = String(new Date().getFullYear());
+                if (btnWrap) btnWrap.classList.remove('hidden');
+            } else {
+                if (btnWrap) btnWrap.classList.add('hidden');
+                daysEl.value = '';
+            }
+
+            // Trim any previously selected days that exceed the selected month's max days
+            const maxDays = getDaysInMonth(month, yearEl.value);
+            const validDays = daysEl.value
+                ? daysEl.value.split(',').map(Number).filter(n => !isNaN(n) && n >= 1 && n <= maxDays)
+                : [];
+            daysEl.value = validDays.sort((a, b) => a - b).join(',');
+
+            saveCteWeatherRemark(cid, i);
+        }
+
+        function saveCteWeatherRemark(cid, i) {
+            const monthEl = document.getElementById(`cte_w_month_${cid}_${i}`);
+            const yearEl = document.getElementById(`cte_w_year_${cid}_${i}`);
+            const daysEl = document.getElementById(`cte_w_days_${cid}_${i}`);
+            const summaryEl = document.getElementById(`cte_w_summary_${cid}_${i}`);
+            const iconId = `icon_${cid.replace(/[^a-zA-Z0-9]/g,'')}_WSO_WRO_CTE_CTE${i}Remarks`;
+
+            const month = monthEl ? monthEl.value.trim() : '';
+            const year = yearEl ? yearEl.value.trim() : '';
+            const daysArr = daysEl && daysEl.value
+                ? daysEl.value.split(',').map(Number).filter(n => !isNaN(n) && n >= 1 && n <= 31).sort((a, b) => a - b)
+                : [];
+
+            if (summaryEl) {
+                if (daysArr.length > 0) {
+                    summaryEl.textContent = `Unworkable Days (${daysArr.length}): ${daysArr.join(', ')}`;
+                    summaryEl.classList.remove('hidden');
+                } else {
+                    summaryEl.textContent = '';
+                    summaryEl.classList.add('hidden');
+                }
+            }
+
+            const finalVal = formatCteWeatherRemark(month, year, daysArr);
+            queueSave('WSO_WRO_CTE', `CTE${i} Remarks`, finalVal, cid, [iconId]);
+        }
+
+        function openUnworkableDaysModal(cid, i) {
+            const monthEl = document.getElementById(`cte_w_month_${cid}_${i}`);
+            const yearEl = document.getElementById(`cte_w_year_${cid}_${i}`);
+            const daysEl = document.getElementById(`cte_w_days_${cid}_${i}`);
+
+            const month = monthEl ? monthEl.value.trim() : '';
+            const year = yearEl ? yearEl.value.trim() : '';
+
+            if (!month) {
+                showToast("Please select a Month first.", "error");
+                return;
+            }
+            if (!/^\d{4}$/.test(year)) {
+                showToast("Please enter or select a valid 4-digit Year.", "error");
+                if (yearEl) yearEl.focus();
+                return;
+            }
+
+            const totalDays = getDaysInMonth(month, year);
+            const initialDays = daysEl && daysEl.value
+                ? daysEl.value.split(',').map(Number).filter(n => !isNaN(n) && n >= 1 && n <= totalDays)
+                : [];
+
+            activeUnworkableModal = {
+                cid,
+                i,
+                month,
+                year,
+                totalDays,
+                selectedDays: new Set(initialDays)
+            };
+
+            document.getElementById('unworkableModalSubtitle').textContent = `${cid} • CTE ${i} — ${month} ${year}`;
+            renderUnworkableDaysGrid();
+            document.getElementById('unworkableDaysModal').classList.remove('hidden');
+        }
+
+        function renderUnworkableDaysGrid() {
+            if (!activeUnworkableModal) return;
+            const { totalDays, selectedDays } = activeUnworkableModal;
+            const grid = document.getElementById('unworkableDaysGrid');
+
+            let html = '';
+            for (let d = 1; d <= totalDays; d++) {
+                const isSelected = selectedDays.has(d);
+                const cls = isSelected
+                    ? 'bg-gradient-to-b from-[#ffb300] to-[#ed7d31] text-white border-[#c55a11] shadow-md scale-105'
+                    : 'bg-white text-[#1f4e79] border-[#a5c7f0] hover:bg-[#e4effc]';
+                html += `<button type="button" onclick="toggleUnworkableDay(${d})" class="py-2.5 rounded-lg border-2 font-black text-sm transition-all ${cls}">${d}</button>`;
+            }
+            grid.innerHTML = html;
+
+            const sorted = Array.from(selectedDays).sort((a, b) => a - b);
+            const preview = document.getElementById('unworkableModalPreview');
+            preview.textContent = sorted.length > 0
+                ? `${sorted.join(', ')} (${sorted.length} ${sorted.length === 1 ? 'day' : 'days'})`
+                : 'None selected';
+        }
+
+        function toggleUnworkableDay(day) {
+            if (!activeUnworkableModal) return;
+            if (activeUnworkableModal.selectedDays.has(day)) {
+                activeUnworkableModal.selectedDays.delete(day);
+            } else {
+                activeUnworkableModal.selectedDays.add(day);
+            }
+            renderUnworkableDaysGrid();
+        }
+
+        function clearUnworkableDaysSelection() {
+            if (!activeUnworkableModal) return;
+            activeUnworkableModal.selectedDays.clear();
+            renderUnworkableDaysGrid();
+        }
+
+        function saveUnworkableDaysModal() {
+            if (!activeUnworkableModal) return;
+            const { cid, i, selectedDays } = activeUnworkableModal;
+            const sorted = Array.from(selectedDays).sort((a, b) => a - b);
+            const daysEl = document.getElementById(`cte_w_days_${cid}_${i}`);
+            if (daysEl) daysEl.value = sorted.join(',');
+
+            saveCteWeatherRemark(cid, i);
+            closeUnworkableDaysModal();
+        }
+
+        function closeUnworkableDaysModal() {
+            document.getElementById('unworkableDaysModal').classList.add('hidden');
+            activeUnworkableModal = null;
+        }
+
+        // ==========================================
         // DYNAMIC HIDE/UNHIDE LOGIC
         // ==========================================
         function unhideNext(type, cid, maxLimit) {
@@ -1727,9 +2157,9 @@
             const div = document.createElement('div');
             div.className = "flex gap-2 items-center";
             const rowId = Date.now();
-            div.innerHTML = `<div class="relative date-input-wrapper w-[240px]"><input type="text" class="date-input excel-input w-full" placeholder="Select Date" onchange="saveDynamicArray('DATE', 'Follow Up Letter', '${cid}', 'followUpList_${cid}', ' / ')">${ICON_DATE}<i id="icon_dyn_fu_${rowId}" class="fa-solid fa-check save-indicator hidden" style="right: -24px;"></i></div><button onclick="this.parentElement.remove(); saveDynamicArray('DATE', 'Follow Up Letter', '${cid}', 'followUpList_${cid}', ' / ')" class="text-rose-500 hover:text-rose-700 bg-white px-3 py-2 rounded-lg shadow border border-rose-200"><i class="fa-solid fa-trash"></i></button>`;
+            div.innerHTML = `<div class="date-input-wrapper w-[300px]"><input type="text" class="date-input excel-input w-full" placeholder="Select Date" onchange="saveDynamicArray('DATE', 'Follow Up Letter', '${cid}', 'followUpList_${cid}', ' / ')">${ICON_DATE}<i id="icon_dyn_fu_${rowId}" class="fa-solid fa-check save-indicator hidden"></i></div><button onclick="this.parentElement.remove(); saveDynamicArray('DATE', 'Follow Up Letter', '${cid}', 'followUpList_${cid}', ' / ')" class="text-rose-500 hover:text-rose-700 bg-white px-3 py-2 rounded-lg shadow border border-rose-200"><i class="fa-solid fa-trash"></i></button>`;
             document.getElementById(`followUpList_${cid}`).appendChild(div);
-            flatpickr(div.querySelector('.date-input'), { dateFormat: "F d, Y", allowInput: true, onChange: function(d,s,i){ i.element.dispatchEvent(new Event('change', { bubbles: true })); }});
+            initDatePickers(div.querySelector('.date-input'), true);
         }
 
         function addRemarkRow(cid) {
@@ -1856,7 +2286,7 @@
                 const parts = rawRem.split('|').map(s => s.trim());
                 
                 // Extract parts using strict formatting
-                let bDate = parts[0] || '';
+                let bDate = parts[0] ? (formatDt(parts[0]) || parts[0]) : '';
                 let bPayable = parts[1] || '';
                 let bStatus = parts[2] || '';
                 let bEncoded = parts[3] && parts[3].startsWith('Encoded:') ? parts[3] : '';
@@ -1922,9 +2352,9 @@
                             <label class="text-[12px] font-black italic text-black mb-1">Net Amount</label>
                             <input type="text" id="bill_net_${cid}_${i}" value="${netVal}" class="excel-input w-full text-right font-black" onchange="autoSaveBilling('${cid}', '${monthHdr}', ${i})">
                         </div>
-                        <div class="flex flex-col date-input-wrapper w-full max-w-full">
+                        <div class="flex flex-col w-full">
                             <label class="text-[12px] font-black italic text-black mb-1">Date of SWA/Billing</label>
-                            <div class="relative w-full"><input type="text" id="bill_dt_${cid}_${i}" value="${bDate}" class="date-input excel-input w-full text-center" onchange="autoSaveBilling('${cid}', '${monthHdr}', ${i})">${ICON_DATE}</div>
+                            <div class="date-input-wrapper w-full"><input type="text" id="bill_dt_${cid}_${i}" value="${bDate}" class="date-input excel-input w-full text-center" onchange="autoSaveBilling('${cid}', '${monthHdr}', ${i})">${ICON_DATE}</div>
                         </div>
                         <div class="flex flex-col">
                             <label class="text-[12px] font-black italic text-black mb-1">Status</label>
@@ -1987,21 +2417,21 @@
 
                     <!-- ROW 4 (Saves Directly to DATE tab) -->
                     <div class="grid grid-cols-1 md:grid-cols-4 gap-4 r4-dates">
-                        <div class="flex flex-col date-input-wrapper w-full max-w-full">
+                        <div class="flex flex-col w-full">
                             <label class="text-[12px] font-black italic text-black mb-1">Date of FCIR</label>
-                            <div class="relative w-full"><input type="text" value="${dFCIR}" class="date-input excel-input w-full text-center" onchange="autoSaveField('DATE', 'Date of FCIR', this, false, true)">${ICON_DATE}<i id="icon_date_fcir_${cid}_${i}" class="fa-solid fa-check save-indicator hidden"></i></div>
+                            <div class="date-input-wrapper w-full"><input type="text" value="${dFCIR}" class="date-input excel-input w-full text-center" onchange="autoSaveField('DATE', 'Date of FCIR', this, false, true)">${ICON_DATE}<i id="icon_date_fcir_${cid}_${i}" class="fa-solid fa-check save-indicator hidden"></i></div>
                         </div>
-                        <div class="flex flex-col date-input-wrapper w-full max-w-full">
+                        <div class="flex flex-col w-full">
                             <label class="text-[12px] font-black italic text-black mb-1">Date of Completion</label>
-                            <div class="relative w-full"><input type="text" value="${dComp}" class="date-input excel-input w-full text-center" onchange="autoSaveField('DATE', 'Date of Completion', this, false, true)">${ICON_DATE}<i id="icon_date_comp_${cid}_${i}" class="fa-solid fa-check save-indicator hidden"></i></div>
+                            <div class="date-input-wrapper w-full"><input type="text" value="${dComp}" class="date-input excel-input w-full text-center" onchange="autoSaveField('DATE', 'Date of Completion', this, false, true)">${ICON_DATE}<i id="icon_date_comp_${cid}_${i}" class="fa-solid fa-check save-indicator hidden"></i></div>
                         </div>
-                        <div class="flex flex-col date-input-wrapper w-full max-w-full">
+                        <div class="flex flex-col w-full">
                             <label class="text-[12px] font-black italic text-black mb-1">Date of COC</label>
-                            <div class="relative w-full"><input type="text" value="${dCOC}" class="date-input excel-input w-full text-center" onchange="autoSaveField('DATE', 'Date of COC', this, false, true)">${ICON_DATE}<i id="icon_date_coc_${cid}_${i}" class="fa-solid fa-check save-indicator hidden"></i></div>
+                            <div class="date-input-wrapper w-full"><input type="text" value="${dCOC}" class="date-input excel-input w-full text-center" onchange="autoSaveField('DATE', 'Date of COC', this, false, true)">${ICON_DATE}<i id="icon_date_coc_${cid}_${i}" class="fa-solid fa-check save-indicator hidden"></i></div>
                         </div>
-                        <div class="flex flex-col date-input-wrapper w-full max-w-full">
+                        <div class="flex flex-col w-full">
                             <label class="text-[12px] font-black italic text-black mb-1">Date of Turn-Over</label>
-                            <div class="relative w-full"><input type="text" value="${dTurn}" class="date-input excel-input w-full text-center" onchange="autoSaveField('DATE', 'Turn-Over', this, false, true)">${ICON_DATE}<i id="icon_date_turn_${cid}_${i}" class="fa-solid fa-check save-indicator hidden"></i></div>
+                            <div class="date-input-wrapper w-full"><input type="text" value="${dTurn}" class="date-input excel-input w-full text-center" onchange="autoSaveField('DATE', 'Turn-Over', this, false, true)">${ICON_DATE}<i id="icon_date_turn_${cid}_${i}" class="fa-solid fa-check save-indicator hidden"></i></div>
                         </div>
                     </div>
                 </div>
@@ -2012,10 +2442,7 @@
             // Execute Visibility rules once UI builds
             allMonths.forEach((monthHdr, i) => { handleBillingVisibility(cid, i); });
             
-            flatpickr(container.querySelectorAll('.date-input'), {
-                dateFormat: "F d, Y", allowInput: true,
-                onChange: function(d, s, x) { x.element.dispatchEvent(new Event('change', { bubbles: true })); }
-            });
+            initDatePickers(container.querySelectorAll('.date-input'), true);
             lastBillingSnapshot[cid] = getBillingSnapshot(cid);
             window.scrollTo(window.scrollX, prevScrollY);
         }
@@ -2230,6 +2657,49 @@
                 const rawVal = getExtMapValue(cid, tabKey, headerName);
 
                 let formattedVal = rawVal || '';
+                if (syncType === 'cte-remark') {
+                    const td = el.closest('td');
+                    const idx = el.dataset.cteIdx;
+                    if (td && td.contains(document.activeElement)) return;
+                    if (activeUnworkableModal && activeUnworkableModal.cid === cid && String(activeUnworkableModal.i) === String(idx)) return;
+
+                    const parsed = parseCteRemarkValue(rawVal);
+                    const optsKey = getAvailableCteRemarksOptions(cid, true).join('|') + '||' + String(rawVal || '').trim();
+                    if (el.dataset.lastOptionsKey !== optsKey || el.value !== parsed.base) {
+                        el.innerHTML = buildCteRemarksOptionsHtml(cid, parsed.base, true);
+                        el.value = parsed.base;
+                        el.dataset.lastOptionsKey = optsKey;
+
+                        const box = document.getElementById(`cte_weather_box_${cid}_${idx}`);
+                        const monthEl = document.getElementById(`cte_w_month_${cid}_${idx}`);
+                        const yearEl = document.getElementById(`cte_w_year_${cid}_${idx}`);
+                        const daysEl = document.getElementById(`cte_w_days_${cid}_${idx}`);
+                        const btnWrap = document.getElementById(`cte_w_btn_wrap_${cid}_${idx}`);
+                        const summaryEl = document.getElementById(`cte_w_summary_${cid}_${idx}`);
+
+                        if (box) {
+                            if (parsed.isWeather) {
+                                box.classList.remove('hidden');
+                                if (monthEl) monthEl.value = parsed.month;
+                                if (yearEl) yearEl.value = parsed.year;
+                                if (daysEl) daysEl.value = parsed.days.join(',');
+                                if (btnWrap) btnWrap.classList.toggle('hidden', !parsed.month);
+                                if (summaryEl) {
+                                    if (parsed.days.length > 0) {
+                                        summaryEl.textContent = `Unworkable Days (${parsed.days.length}): ${parsed.days.join(', ')}`;
+                                        summaryEl.classList.remove('hidden');
+                                    } else {
+                                        summaryEl.textContent = '';
+                                        summaryEl.classList.add('hidden');
+                                    }
+                                }
+                            } else {
+                                box.classList.add('hidden');
+                            }
+                        }
+                    }
+                    return;
+                }
                 if (syncType === 'date') formattedVal = formatDt(rawVal);
                 else if (syncType === 'currency') formattedVal = toCurrencyFormat(rawVal);
                 else if (syncType === 'yesno') formattedVal = String(rawVal).startsWith('Yes') ? 'Yes' : 'No';
@@ -2296,11 +2766,8 @@
                     fuWrap.dataset.lastRaw = fuRaw;
                     const fuArr = fuRaw.split(/[|/]/).map(s => s.trim()).filter(Boolean);
                     fuList.querySelectorAll('.date-input').forEach(el => { if (el._flatpickr) el._flatpickr.destroy(); });
-                    fuList.innerHTML = fuArr.map((d, index) => `<div class="flex gap-2 items-center"><div class="relative date-input-wrapper w-[240px]"><input type="text" class="date-input excel-input w-full" placeholder="Select Date" value="${formatDt(d)}" onchange="saveDynamicArray('DATE', 'Follow Up Letter', '${cid}', 'followUpList_${cid}', ' / ')">${ICON_DATE}<i id="icon_dyn_fu_${cid}_${index}" class="fa-solid fa-check save-indicator hidden" style="right: -24px;"></i></div><button onclick="this.parentElement.remove(); saveDynamicArray('DATE', 'Follow Up Letter', '${cid}', 'followUpList_${cid}', ' / ')" class="text-rose-500 hover:text-rose-700 bg-white px-3 py-2 rounded-lg shadow border border-rose-200"><i class="fa-solid fa-trash"></i></button></div>`).join('');
-                    flatpickr(fuList.querySelectorAll('.date-input'), {
-                        dateFormat: "F d, Y", allowInput: true,
-                        onChange: function(d, s, i) { i.element.dispatchEvent(new Event('change', { bubbles: true })); }
-                    });
+                    fuList.innerHTML = fuArr.map((d, index) => `<div class="flex gap-2 items-center"><div class="date-input-wrapper w-[300px]"><input type="text" class="date-input excel-input w-full" placeholder="Select Date" value="${formatDt(d)}" onchange="saveDynamicArray('DATE', 'Follow Up Letter', '${cid}', 'followUpList_${cid}', ' / ')">${ICON_DATE}<i id="icon_dyn_fu_${cid}_${index}" class="fa-solid fa-check save-indicator hidden"></i></div><button onclick="this.parentElement.remove(); saveDynamicArray('DATE', 'Follow Up Letter', '${cid}', 'followUpList_${cid}', ' / ')" class="text-rose-500 hover:text-rose-700 bg-white px-3 py-2 rounded-lg shadow border border-rose-200"><i class="fa-solid fa-trash"></i></button></div>`).join('');
+                    initDatePickers(fuList.querySelectorAll('.date-input'), true);
                 }
             }
 
@@ -2763,10 +3230,7 @@
 
         function initModalDatePickers() {
             if (modalDatePickersInit) return;
-            flatpickr(document.querySelectorAll('#contractModal .modal-date-input'), {
-                dateFormat: "F d, Y",
-                allowInput: true
-            });
+            initDatePickers(document.querySelectorAll('#contractModal .modal-date-input'), false);
             modalDatePickersInit = true;
         }
 
