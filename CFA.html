@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>Project Management App</title>
+    <title>CFA &amp; COC Monitoring App</title>
     
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -15,325 +15,633 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jsrsasign/10.5.27/jsrsasign-all-min.js"></script>
 
     <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+
         html, body {
             height: 100%;
             width: 100%;
-            overflow: hidden; /* Prevents the whole page from scrolling */
             background-color: #f1f5f9;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            font-family: 'Inter', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             -webkit-tap-highlight-color: transparent;
             margin: 0;
             padding: 0;
+            color: #0f172a;
         }
 
-        /* Mobile App Container */
-        .app-container {
-            max-width: 480px;
-            margin: 0 auto;
-            background-color: #f4f8fb;
-            height: 100%; 
-            box-shadow: 0 0 20px rgba(0,0,0,0.1);
-            display: flex;
-            flex-direction: column;
-            position: relative;
-        }
+        /* Custom Scrollbar */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
-        #main-app {
-            flex: 1;
-            display: flex;
-            flex-direction: column;
-            overflow: hidden;
-        }
+        .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+        .custom-scroll::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
 
-        .scrollable-content {
-            flex: 1;
-            overflow-y: auto;
-            -ms-overflow-style: none;  
-            scrollbar-width: none; 
-            padding-bottom: 24px; /* Breathing room at the bottom of the list */
-        }
-        .scrollable-content::-webkit-scrollbar { display: none; }
-
-        /* Custom UI Elements */
-        .glass-card {
-            background: rgba(255, 255, 255, 0.95);
-            border-radius: 16px;
-            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.03);
-        }
-
-        /* Bottom Nav - Fixed Android Overlap Issue */
+        /* Mobile Bottom Nav Safe Area */
         .bottom-nav {
-            background: #ffffff;
-            border-top: 1px solid #e2e8f0;
-            display: flex;
-            justify-content: space-around;
-            padding-top: 16px;
-            padding-bottom: calc(36px + env(safe-area-inset-bottom, 0px)); 
-            border-radius: 24px 24px 0 0;
-            box-shadow: 0 -10px 25px rgba(0,0,0,0.05);
-            flex-shrink: 0; 
-            z-index: 50;
+            padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+            box-shadow: 0 -8px 25px rgba(15, 23, 42, 0.06);
         }
 
-        .nav-item {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            color: #94a3b8;
-            font-size: 11px;
-            gap: 4px;
-            cursor: pointer;
-            transition: color 0.2s;
-        }
+        /* Status Left Accent Borders */
+        .border-status-inprogress { border-left: 5px solid #2563eb; }
+        .border-status-completed  { border-left: 5px solid #10b981; }
+        .border-status-pending    { border-left: 5px solid #f43f5e; }
+        .border-status-ontrack    { border-left: 5px solid #64748b; }
+        .border-status-coc        { border-left: 5px solid #f59e0b; }
 
-        .nav-item.active {
-            color: #3b82f6;
-            font-weight: 700;
-        }
-        
-        .nav-item i { font-size: 20px; }
-
-        /* Year Filter Scroll */
-        .year-scroll {
-            display: flex;
-            overflow-x: auto;
-            gap: 12px;
-            padding: 4px 20px;
-            margin: 0 -20px;
-            -ms-overflow-style: none;
-            scrollbar-width: none;
-        }
-        .year-scroll::-webkit-scrollbar { display: none; }
-        
-        .year-chip {
-            padding: 8px 16px;
-            border-radius: 20px;
-            background: #ffffff;
-            color: #64748b;
-            font-size: 14px;
-            font-weight: 600;
-            white-space: nowrap;
-            cursor: pointer;
-            border: 1px solid #e2e8f0;
-            transition: all 0.2s;
-        }
-        .year-chip.active {
-            background: #3b82f6;
-            color: #ffffff;
-            border-color: #3b82f6;
-        }
-
-        /* Task Filters */
-        .task-filter-container {
-            -ms-overflow-style: none;
-            scrollbar-width: none;
-        }
-        .task-filter-container::-webkit-scrollbar { display: none; }
-        
-        .task-filter-btn {
-            background: transparent;
-            color: #94a3b8;
-            font-weight: 600;
-            padding: 6px 12px;
-            border-radius: 8px;
-            transition: all 0.2s;
-            white-space: nowrap;
-        }
-        .task-filter-btn.active {
-            background: #0ea5e9;
-            color: white;
-        }
-
-        /* Task Card Status Borders */
-        .border-inprogress { border-left: 5px solid #0284c7; }
-        .border-completed { border-left: 5px solid #10b981; }
-        .border-pending { border-left: 5px solid #f59e0b; }
-        .border-ontrack { border-left: 5px solid #94a3b8; }
-
+        /* Loading Spinner */
         .loading-spinner {
-            border: 4px solid rgba(59, 130, 246, 0.2);
-            border-left-color: #3b82f6;
+            border: 4px solid rgba(37, 99, 235, 0.15);
+            border-left-color: #2563eb;
             border-radius: 50%;
-            width: 40px; height: 40px;
-            animation: spin 1s linear infinite;
+            width: 44px;
+            height: 44px;
+            animation: spin 0.9s linear infinite;
         }
         @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* Modal Slide/Pop Animation */
+        @keyframes modalPop {
+            0% { opacity: 0; transform: translateY(16px) scale(0.98); }
+            100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .animate-modal { animation: modalPop 0.2s ease-out forwards; }
     </style>
 </head>
-<body>
+<body class="overflow-hidden">
 
-    <div class="app-container">
-        
-        <!-- LOGIN SCREEN -->
-        <div id="login-screen" class="flex flex-col items-center justify-center h-full p-8 bg-white z-50 absolute inset-0">
-            <!-- Back Button to Main Page -->
-            <button onclick="window.location.href='Index.html'" class="absolute top-6 left-6 flex items-center gap-2 text-slate-600 font-bold text-[13px] bg-slate-50 shadow-sm border border-slate-200 px-3 py-1.5 rounded-full hover:bg-slate-100 transition-colors">
-                <i class="fa-solid fa-arrow-left text-xs"></i> Main Page
+    <!-- ==================== LOGIN SCREEN ==================== -->
+    <div id="login-screen" class="fixed inset-0 z-50 flex items-center justify-center bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 p-4">
+        <!-- Decorative Ambient Glows -->
+        <div class="absolute top-[-10%] left-[-10%] w-72 h-72 bg-blue-500/20 rounded-full blur-3xl pointer-events-none"></div>
+        <div class="absolute bottom-[-10%] right-[-10%] w-80 h-80 bg-indigo-500/20 rounded-full blur-3xl pointer-events-none"></div>
+
+        <div class="relative w-full max-w-md bg-white/95 backdrop-blur-xl rounded-3xl shadow-2xl border border-white/20 p-7 md:p-9 flex flex-col">
+            <div class="flex justify-between items-center mb-6">
+                <a href="Index.html" class="inline-flex items-center gap-2 text-slate-600 font-bold text-xs bg-slate-100 hover:bg-slate-200 px-3.5 py-2 rounded-full transition-colors">
+                    <i class="fa-solid fa-arrow-left"></i> Main Page
+                </a>
+                <span id="login-sync-badge" class="inline-flex items-center gap-1.5 text-[11px] font-bold px-3 py-1 rounded-full bg-blue-50 text-blue-600">
+                    <i class="fa-solid fa-circle-notch fa-spin"></i> Syncing Sheets...
+                </span>
+            </div>
+
+            <div class="flex flex-col items-center text-center mb-7">
+                <div class="w-16 h-16 bg-gradient-to-br from-blue-600 to-indigo-600 rounded-2xl flex items-center justify-center text-white text-2xl mb-4 shadow-lg shadow-blue-500/30">
+                    <i class="fa-solid fa-clipboard-check"></i>
+                </div>
+                <h1 class="text-2xl font-black text-slate-900 tracking-tight">CFA &amp; COC Monitor</h1>
+                <p class="text-slate-500 mt-1.5 text-sm font-medium">Select Admin or your PE, PI, RE, or QE name to open your monitoring dashboard.</p>
+            </div>
+
+            <label class="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2 ml-1">Account / Engineer</label>
+            <div class="relative mb-5">
+                <select id="username-input" class="w-full appearance-none bg-slate-50 border-2 border-slate-200 rounded-2xl px-4 py-3.5 pr-10 text-sm font-bold text-slate-800 outline-none focus:border-blue-600 focus:bg-white transition-all cursor-pointer">
+                    <option value="" disabled selected>Loading names from database...</option>
+                </select>
+                <i class="fa-solid fa-chevron-down absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none text-xs"></i>
+            </div>
+
+            <button onclick="handleLogin()" class="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-extrabold rounded-2xl py-3.5 shadow-lg shadow-blue-600/30 active:scale-[0.99] transition-all flex items-center justify-center gap-2">
+                <span>Open Dashboard</span>
+                <i class="fa-solid fa-arrow-right text-sm"></i>
             </button>
 
-            <div class="w-20 h-20 bg-blue-100 rounded-full flex items-center justify-center text-blue-500 text-3xl mb-6 shadow-sm">
-                <i class="fa-solid fa-user-shield"></i>
-            </div>
-            <h1 class="text-2xl font-black text-slate-800 mb-2">Welcome Back!</h1>
-            <p class="text-slate-500 mb-8 text-center text-sm">Login with your PE, PI, RE, or QE name to view your dashboard.</p>
-            
-<select id="username-input" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 mb-6 text-slate-700 outline-none focus:border-blue-500 cursor-pointer">
-    <option value="" disabled selected>Loading names from database...</option>
-</select>
-            
-            <button onclick="handleLogin()" class="w-full bg-blue-600 text-white font-bold rounded-xl py-3 shadow-lg hover:bg-blue-700 transition-colors">Login</button>
-            
-            <div id="login-error" class="text-red-500 text-sm mt-4 hidden font-medium text-center"></div>
+            <div id="login-error" class="text-rose-600 text-xs mt-4 hidden font-bold text-center bg-rose-50 border border-rose-200 rounded-xl py-2.5 px-3"></div>
         </div>
+    </div>
 
-        <!-- LOADING SCREEN -->
-        <div id="loading-screen" class="hidden flex-col items-center justify-center h-full bg-white z-40 absolute inset-0">
-            <div class="loading-spinner mb-4"></div>
-            <p class="text-slate-500 font-medium">Syncing Data...</p>
-        </div>
+    <!-- ==================== LOADING SCREEN ==================== -->
+    <div id="loading-screen" class="hidden fixed inset-0 z-40 flex-col items-center justify-center bg-slate-50/95 backdrop-blur-sm">
+        <div class="loading-spinner mb-4"></div>
+        <p class="text-slate-700 font-extrabold text-base tracking-tight">Syncing Monitoring Data...</p>
+        <p class="text-slate-400 text-xs font-medium mt-1">Fetching DATE, PDO, VO &amp; PE in one batch</p>
+    </div>
 
-        <!-- MAIN APP WRAPPER -->
-        <div id="main-app" class="hidden">
-            
-            <!-- Sticky Universal Top Bar -->
-            <div class="px-5 pt-6 pb-2 shrink-0 bg-[#f4f8fb] z-10 flex items-center">
-                <button onclick="window.location.href='Index.html'" class="flex items-center gap-2 text-slate-600 font-bold text-[13px] bg-white shadow-sm border border-slate-200 px-3 py-1.5 rounded-full active:bg-slate-50 transition-colors">
-                    <i class="fa-solid fa-arrow-left text-xs"></i> Back to Main Page
-                </button>
-            </div>
+    <!-- ==================== MAIN ADAPTIVE APP SHELL ==================== -->
+    <div id="main-app" class="hidden h-full w-full flex flex-col md:flex-row overflow-hidden bg-slate-100">
 
-            <!-- ====== HOME TAB ====== -->
-            <div id="tab-home" class="scrollable-content px-5 pt-2 pb-5">
-                
-                <!-- Profile Header -->
-                <div class="flex justify-between items-center mb-8">
+        <!-- DESKTOP / TABLET LEFT SIDEBAR -->
+        <aside class="hidden md:flex md:w-64 lg:w-72 bg-white border-r border-slate-200 flex-col justify-between shrink-0 z-30">
+            <div class="p-5 flex flex-col gap-6">
+                <!-- Brand -->
+                <div class="flex items-center justify-between">
                     <div class="flex items-center gap-3">
-                        <img id="user-image" src="" class="w-12 h-12 rounded-full object-cover shadow-sm border-2 border-white" alt="Profile">
+                        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center shadow-md shadow-blue-500/20">
+                            <i class="fa-solid fa-clipboard-check text-lg"></i>
+                        </div>
                         <div>
-                            <p class="text-xs text-slate-500 font-medium">Welcome Back!</p>
-                            <h2 id="user-name" class="text-lg font-black text-slate-800 capitalize">User</h2>
-                        </div>
-                    </div>
-                    <!-- Notification & Logout Buttons -->
-                    <div class="flex gap-2">
-                        <div class="w-10 h-10 bg-white rounded-full flex items-center justify-center shadow-sm border border-slate-100 text-slate-700">
-                            <i class="fa-regular fa-bell"></i>
-                        </div>
-                        <div onclick="handleLogout()" class="w-10 h-10 bg-red-50 rounded-full flex items-center justify-center shadow-sm border border-red-100 text-red-500 cursor-pointer transition hover:bg-red-100" title="Logout">
-                            <i class="fa-solid fa-arrow-right-from-bracket"></i>
+                            <h1 class="font-black text-slate-900 text-base leading-none">CFA Monitor</h1>
+                            <p class="text-[11px] font-bold text-slate-400 mt-1">Acceptance System</p>
                         </div>
                     </div>
                 </div>
 
-                <!-- 4 Metrics Cards -->
-                <div class="grid grid-cols-2 gap-4 mb-8">
-                    <div class="glass-card p-4 flex flex-col justify-center overflow-hidden">
-                        <p class="text-xs text-slate-400 font-bold uppercase mb-1">Total Project</p>
-                        <h3 id="metric-total" class="text-xl font-black text-slate-800 flex items-center justify-between">
-                            <!-- Populated by JS -->
-                        </h3>
-                    </div>
-                    <div class="glass-card p-4 flex flex-col justify-center overflow-hidden">
-                        <p class="text-xs text-slate-400 font-bold uppercase mb-1">With CA</p>
-                        <h3 id="metric-with-ca" class="text-xl font-black text-slate-800 flex items-center justify-between">
-                            <!-- Populated by JS -->
-                        </h3>
-                    </div>
-                    <div class="glass-card p-4 flex flex-col justify-center overflow-hidden">
-                        <p class="text-xs text-slate-400 font-bold uppercase mb-1">Percentage</p>
-                        <h3 id="metric-percentage" class="text-xl font-black text-slate-800 flex items-center justify-between">
-                            <!-- Populated by JS -->
-                        </h3>
-                    </div>
-                    <div class="glass-card p-4 flex flex-col justify-center overflow-hidden">
-                        <p class="text-xs text-slate-400 font-bold uppercase mb-1">w/o CA</p>
-                        <h3 id="metric-without-ca" class="text-xl font-black text-slate-800 flex items-center justify-between">
-                            <!-- Populated by JS -->
-                        </h3>
+                <!-- User Profile Card -->
+                <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-3.5 flex items-center gap-3">
+                    <img id="sidebar-user-image" src="" class="w-11 h-11 rounded-full object-cover border-2 border-white shadow-sm shrink-0" alt="Profile">
+                    <div class="min-w-0 flex-1">
+                        <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Signed in as</p>
+                        <h2 id="sidebar-user-name" class="text-sm font-black text-slate-800 truncate">User</h2>
+                        <span id="sidebar-user-role-badge" class="inline-block mt-0.5 text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700">Engineer</span>
                     </div>
                 </div>
 
-                <!-- Year Filter -->
-                <div class="mb-6">
-                    <h3 class="text-base font-bold text-slate-800 mb-3">Choose Year</h3>
-                    <div class="year-scroll" id="year-filter-container">
-                        <!-- Populated by JS -->
+                <!-- Sidebar Navigation -->
+                <nav class="flex flex-col gap-1.5">
+                    <button onclick="switchTab('dashboard')" data-nav="dashboard" class="desktop-nav-btn flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-sm transition-all text-left">
+                        <i class="fa-solid fa-chart-pie w-5 text-center"></i>
+                        <span>Dashboard</span>
+                    </button>
+                    <button onclick="switchTab('cfa')" data-nav="cfa" class="desktop-nav-btn flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-sm transition-all text-left">
+                        <i class="fa-solid fa-file-signature w-5 text-center"></i>
+                        <span class="flex-1">CFA Tracking</span>
+                        <span id="badge-cfa-urgent" class="hidden text-[10px] font-black px-2 py-0.5 rounded-full bg-rose-100 text-rose-600">0</span>
+                    </button>
+                    <button onclick="switchTab('coc')" data-nav="coc" class="desktop-nav-btn flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-sm transition-all text-left">
+                        <i class="fa-solid fa-hourglass-half w-5 text-center"></i>
+                        <span class="flex-1">COC Waiting</span>
+                        <span id="badge-coc-count" class="hidden text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">0</span>
+                    </button>
+                    <button onclick="switchTab('summary')" data-nav="summary" class="desktop-nav-btn flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-sm transition-all text-left">
+                        <i class="fa-solid fa-layer-group w-5 text-center"></i>
+                        <span>Summary &amp; Team</span>
+                    </button>
+                </nav>
+            </div>
+
+            <!-- Sidebar Footer Actions -->
+            <div class="p-5 border-t border-slate-100 flex flex-col gap-2">
+                <button onclick="refreshAllData()" class="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-xs transition-colors">
+                    <i id="desktop-sync-icon" class="fa-solid fa-arrows-rotate"></i>
+                    <span>Sync Latest Data</span>
+                </button>
+                <div class="flex gap-2">
+                    <a href="Index.html" class="flex-1 flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-colors">
+                        <i class="fa-solid fa-arrow-left"></i> Main Page
+                    </a>
+                    <button onclick="handleLogout()" class="flex items-center justify-center gap-1.5 py-2.5 px-3.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs transition-colors" title="Logout">
+                        <i class="fa-solid fa-right-from-bracket"></i> Logout
+                    </button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- MAIN WORKSPACE COLUMN -->
+        <div class="flex-1 flex flex-col h-full min-w-0 overflow-hidden">
+
+            <!-- MOBILE TOP HEADER (Hidden on md+) -->
+            <header class="md:hidden bg-white/90 backdrop-blur-md border-b border-slate-200/80 px-4 pt-3 pb-3 shrink-0 z-20 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <a href="Index.html" class="w-9 h-9 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center shrink-0 active:bg-slate-200" title="Back to Main Page">
+                        <i class="fa-solid fa-arrow-left text-sm"></i>
+                    </a>
+                    <img id="mobile-user-image" src="" class="w-9 h-9 rounded-full object-cover border border-slate-200 shrink-0" alt="Profile">
+                    <div class="min-w-0">
+                        <p class="text-[10px] font-bold text-slate-400 uppercase leading-none">CFA Monitor</p>
+                        <h2 id="mobile-user-name" class="text-sm font-black text-slate-800 truncate mt-0.5">User</h2>
                     </div>
                 </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button onclick="refreshAllData()" class="w-9 h-9 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center active:bg-blue-100" title="Sync Data">
+                        <i id="mobile-sync-icon" class="fa-solid fa-arrows-rotate text-sm"></i>
+                    </button>
+                    <button onclick="handleLogout()" class="w-9 h-9 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center active:bg-rose-100" title="Logout">
+                        <i class="fa-solid fa-right-from-bracket text-sm"></i>
+                    </button>
+                </div>
+            </header>
 
-                <!-- Recent Activity List -->
+            <!-- DESKTOP TOP BAR (Hidden on < md) -->
+            <header class="hidden md:flex bg-white/80 backdrop-blur-md border-b border-slate-200/80 px-8 py-4 shrink-0 items-center justify-between">
                 <div>
-                    <div class="flex justify-between items-center mb-4">
-                        <h3 class="text-base font-bold text-slate-800">Recent Activity</h3>
-                        <span class="text-xs font-semibold text-slate-400">View all</span>
+                    <h2 id="desktop-page-title" class="text-xl font-black text-slate-900 tracking-tight">Dashboard Overview</h2>
+                    <p id="desktop-page-subtitle" class="text-xs font-medium text-slate-500 mt-0.5">Real-time CFA &amp; COC monitoring (MAINT excluded)</p>
+                </div>
+                <div class="flex items-center gap-3">
+                    <span id="last-synced-label" class="text-xs font-semibold text-slate-400 bg-slate-100 px-3 py-1.5 rounded-full">
+                        <i class="fa-regular fa-clock mr-1"></i> Synced just now
+                    </span>
+                </div>
+            </header>
+
+            <!-- SCROLLABLE CONTENT AREA -->
+            <main id="main-scroll" class="flex-1 overflow-y-auto custom-scroll p-4 md:p-6 lg:p-8 pb-24 md:pb-8">
+                <div class="max-w-6xl mx-auto">
+
+                    <!-- GLOBAL YEAR FILTER BAR (Visible on Dashboard, CFA, COC) -->
+                    <div id="global-year-bar" class="mb-5 flex items-center justify-between gap-3 flex-wrap">
+                        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar py-1 w-full md:w-auto" id="year-filter-container">
+                            <!-- Populated by JS -->
+                        </div>
+                        <div class="hidden md:flex items-center gap-2 text-xs font-bold text-slate-400">
+                            <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span> MAINT Excluded</span>
+                        </div>
                     </div>
-                    <div id="recent-activity-list" class="space-y-3">
-                        <!-- Populated by JS -->
-                    </div>
-                </div>
-            </div>
 
-            <!-- ====== TASK TAB ====== -->
-            <div id="tab-tasks" class="hidden scrollable-content px-5 pt-2 pb-5">
-                
-                <div class="flex justify-between items-center mb-6 pt-2">
-                    <h1 class="text-2xl font-black text-slate-800">Task</h1>
-                    <div class="w-8 h-8 rounded-full border-2 border-slate-300 flex items-center justify-center text-slate-600">
-                        <i class="fa-solid fa-plus text-sm"></i>
-                    </div>
-                </div>
+                    <!-- ==================== TAB 1: DASHBOARD ==================== -->
+                    <section id="tab-dashboard" class="space-y-6">
+                        
+                        <!-- 4 KPI Metric Cards -->
+                        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-5">
+                            <!-- Card 1: Total CFA Scope -->
+                            <div class="bg-white rounded-2xl p-4 md:p-5 border border-slate-200/80 shadow-sm flex flex-col justify-between">
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Projects w/ COC</span>
+                                    <div class="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-sm">
+                                        <i class="fa-solid fa-folder-open"></i>
+                                    </div>
+                                </div>
+                                <div class="flex items-baseline gap-2">
+                                    <h3 id="kpi-total-cfa" class="text-2xl md:text-3xl font-black text-slate-900">0</h3>
+                                    <span class="text-xs font-bold text-slate-400">Projects</span>
+                                </div>
+                                <p id="kpi-total-sub" class="text-[11px] font-semibold text-slate-500 mt-1.5">Total CFA tracked</p>
+                            </div>
 
-                <!-- Task Filters -->
-                <div class="flex gap-2 mb-6 overflow-x-auto pb-2 task-filter-container" id="task-filter-container">
-                    <button class="task-filter-btn active" onclick="setTaskFilter('ALL')">All</button>
-                    <button class="task-filter-btn" onclick="setTaskFilter('Pending')">Pending</button>
-                    <button class="task-filter-btn" onclick="setTaskFilter('InProgress')">InProgress</button>
-                    <button class="task-filter-btn" onclick="setTaskFilter('On Track')">On Track</button>
-                    <button class="task-filter-btn" onclick="setTaskFilter('Completed')">Completed</button>
-                </div>
+                            <!-- Card 2: With CA + Progress Ring -->
+                            <div class="bg-white rounded-2xl p-4 md:p-5 border border-slate-200/80 shadow-sm flex items-center justify-between gap-2">
+                                <div>
+                                    <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">With CA</span>
+                                    <div class="flex items-baseline gap-1.5 mt-1">
+                                        <h3 id="kpi-with-ca" class="text-2xl md:text-3xl font-black text-emerald-600">0</h3>
+                                        <span class="text-xs font-bold text-slate-400">Done</span>
+                                    </div>
+                                    <p id="kpi-pct-text" class="text-[11px] font-bold text-emerald-600 mt-1">0% Completed</p>
+                                </div>
+                                <div class="relative w-14 h-14 md:w-16 md:h-16 shrink-0">
+                                    <svg class="w-full h-full -rotate-90" viewBox="0 0 36 36">
+                                        <path class="text-slate-100" stroke-width="3.5" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"/>
+                                        <path id="kpi-ring-path" class="text-emerald-500 transition-all duration-700" stroke-width="3.5" stroke-dasharray="0, 100" stroke-linecap="round" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"/>
+                                    </svg>
+                                    <div id="kpi-ring-label" class="absolute inset-0 flex items-center justify-center text-xs font-black text-slate-800">0%</div>
+                                </div>
+                            </div>
 
-                <!-- Task List -->
-                <div id="task-list" class="space-y-4">
-                    <!-- Populated by JS -->
-                </div>
+                            <!-- Card 3: Without CA -->
+                            <div onclick="goToCfaFilter('Pending')" class="bg-white rounded-2xl p-4 md:p-5 border border-slate-200/80 shadow-sm flex flex-col justify-between cursor-pointer hover:border-rose-300 transition-colors">
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">w/o CA</span>
+                                    <div class="w-8 h-8 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center text-sm">
+                                        <i class="fa-solid fa-file-circle-exclamation"></i>
+                                    </div>
+                                </div>
+                                <div class="flex items-baseline gap-2">
+                                    <h3 id="kpi-without-ca" class="text-2xl md:text-3xl font-black text-slate-900">0</h3>
+                                    <span class="text-xs font-bold text-slate-400">Pending</span>
+                                </div>
+                                <p id="kpi-urgent-sub" class="text-[11px] font-bold text-rose-600 mt-1.5">0 overdue &bull; 0 due soon</p>
+                            </div>
 
-            </div>
+                            <!-- Card 4: Waiting for COC -->
+                            <div onclick="switchTab('coc')" class="bg-white rounded-2xl p-4 md:p-5 border border-slate-200/80 shadow-sm flex flex-col justify-between cursor-pointer hover:border-amber-300 transition-colors">
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Waiting COC</span>
+                                    <div class="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-sm">
+                                        <i class="fa-solid fa-hourglass-half"></i>
+                                    </div>
+                                </div>
+                                <div class="flex items-baseline gap-2">
+                                    <h3 id="kpi-waiting-coc" class="text-2xl md:text-3xl font-black text-amber-600">0</h3>
+                                    <span class="text-xs font-bold text-slate-400">Completed</span>
+                                </div>
+                                <p class="text-[11px] font-semibold text-slate-500 mt-1.5">Completed w/o COC &rarr;</p>
+                            </div>
+                        </div>
 
-            <!-- ====== BOTTOM NAVIGATION ====== -->
-            <nav class="bottom-nav">
-                <div class="nav-item active" id="nav-home" onclick="switchTab('home')">
-                    <i class="fa-solid fa-house-chimney"></i>
-                    <span>Home</span>
+                        <!-- Urgent Attention Strip -->
+                        <div id="urgent-alerts-container"></div>
+
+                        <!-- Two-Column Dashboard Grid -->
+                        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                            <!-- Left: Year Breakdown & Status Distribution -->
+                            <div class="lg:col-span-5 bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm flex flex-col gap-5">
+                                <div class="flex items-center justify-between">
+                                    <h3 class="font-black text-slate-800 text-base">CFA Status Breakdown</h3>
+                                    <span class="text-xs font-bold text-slate-400">By Pipeline</span>
+                                </div>
+                                <div id="dashboard-status-bars" class="space-y-3.5">
+                                    <!-- Populated by JS -->
+                                </div>
+                                <div class="pt-3 border-t border-slate-100">
+                                    <h4 class="font-extrabold text-xs uppercase tracking-wider text-slate-400 mb-3">Quick Filters</h4>
+                                    <div class="grid grid-cols-2 gap-2">
+                                        <button onclick="goToCfaFilter('Pending')" class="text-left p-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 transition-colors">
+                                            <p class="text-[11px] font-bold text-rose-600">Overdue CA</p>
+                                            <p id="quick-overdue-count" class="text-base font-black text-rose-800">0 Projects</p>
+                                        </button>
+                                        <button onclick="goToCfaFilter('InProgress')" class="text-left p-2.5 rounded-xl bg-blue-50 hover:bg-blue-100 transition-colors">
+                                            <p class="text-[11px] font-bold text-blue-600">Due &le; 3 Mos</p>
+                                            <p id="quick-soon-count" class="text-base font-black text-blue-800">0 Projects</p>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Right: Recent CA Activity -->
+                            <div class="lg:col-span-7 bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm flex flex-col">
+                                <div class="flex items-center justify-between mb-4">
+                                    <div>
+                                        <h3 class="font-black text-slate-800 text-base">Recent CFA Activity</h3>
+                                        <p class="text-xs font-medium text-slate-400">Latest CA issuances &amp; urgent deadlines</p>
+                                    </div>
+                                    <button onclick="switchTab('cfa')" class="text-xs font-bold text-blue-600 hover:text-blue-800 bg-blue-50 px-3 py-1.5 rounded-full transition-colors">
+                                        View All
+                                    </button>
+                                </div>
+                                <div id="recent-activity-list" class="space-y-2.5">
+                                    <!-- Populated by JS -->
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- ==================== TAB 2: CFA TRACKING ==================== -->
+                    <section id="tab-cfa" class="hidden space-y-4">
+                        <!-- Search & Controls -->
+                        <div class="bg-white rounded-2xl p-3.5 md:p-4 border border-slate-200/80 shadow-sm space-y-3">
+                            <div class="flex flex-col sm:flex-row gap-2.5">
+                                <div class="relative flex-1">
+                                    <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                                    <input type="text" id="cfa-search-input" oninput="handleCfaSearch(this.value)" placeholder="Search Contract ID, Project, Contractor, PE..." class="w-full bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-4 py-2.5 text-sm font-semibold text-slate-800 outline-none focus:border-blue-500 focus:bg-white transition-all">
+                                </div>
+                                <select id="cfa-sort-select" onchange="handleCfaSort(this.value)" class="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-700 outline-none focus:border-blue-500 cursor-pointer">
+                                    <option value="urgency">Sort: Urgency (Days Left)</option>
+                                    <option value="coc-desc">Sort: Latest COC Date</option>
+                                    <option value="ca-desc">Sort: Latest CA Date</option>
+                                    <option value="id-asc">Sort: Contract ID</option>
+                                </select>
+                            </div>
+
+                            <!-- Status Filter Chips -->
+                            <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+                                <button onclick="setTaskFilter('ALL')" data-cfa-filter="ALL" class="cfa-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all">All</button>
+                                <button onclick="setTaskFilter('Pending')" data-cfa-filter="Pending" class="cfa-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all">Pending (Overdue)</button>
+                                <button onclick="setTaskFilter('InProgress')" data-cfa-filter="InProgress" class="cfa-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all">InProgress (&le;3 Mos)</button>
+                                <button onclick="setTaskFilter('On Track')" data-cfa-filter="On Track" class="cfa-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all">On Track</button>
+                                <button onclick="setTaskFilter('Completed')" data-cfa-filter="Completed" class="cfa-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all">Completed</button>
+                                <button onclick="togglePunchlistFilter()" id="btn-punchlist-filter" class="px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all border border-rose-200 bg-rose-50 text-rose-600">
+                                    <i class="fa-solid fa-triangle-exclamation mr-1"></i> Punchlist: Yes
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-between px-1">
+                            <p id="cfa-results-count" class="text-xs font-bold text-slate-500">0 Projects</p>
+                            <p class="text-[11px] font-semibold text-slate-400">Tap any card for details</p>
+                        </div>
+
+                        <!-- Adaptive Task Card Grid -->
+                        <div id="cfa-task-list" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+                            <!-- Populated by JS -->
+                        </div>
+                    </section>
+
+                    <!-- ==================== TAB 3: COC WAITING ==================== -->
+                    <section id="tab-coc" class="hidden space-y-4">
+                        <div class="bg-white rounded-2xl p-3.5 md:p-4 border border-slate-200/80 shadow-sm space-y-3">
+                            <div class="flex flex-col sm:flex-row gap-2.5">
+                                <div class="relative flex-1">
+                                    <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                                    <input type="text" id="coc-search-input" oninput="handleCocSearch(this.value)" placeholder="Search Completed Projects waiting for COC..." class="w-full bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-4 py-2.5 text-sm font-semibold text-slate-800 outline-none focus:border-amber-500 focus:bg-white transition-all">
+                                </div>
+                                <select id="coc-sort-select" onchange="handleCocSort(this.value)" class="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-700 outline-none focus:border-amber-500 cursor-pointer">
+                                    <option value="lapsed-desc">Sort: Most Days Lapsed</option>
+                                    <option value="comp-desc">Sort: Latest Completion</option>
+                                    <option value="id-asc">Sort: Contract ID</option>
+                                </select>
+                            </div>
+                            <div id="coc-summary-strip" class="grid grid-cols-3 gap-2 pt-1">
+                                <!-- Populated by JS -->
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-between px-1">
+                            <p id="coc-results-count" class="text-xs font-bold text-slate-500">0 Projects</p>
+                            <p class="text-[11px] font-semibold text-slate-400">Completed projects without COC</p>
+                        </div>
+
+                        <div id="coc-task-list" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+                            <!-- Populated by JS -->
+                        </div>
+                    </section>
+
+                    <!-- ==================== TAB 4: SUMMARY & TEAM ==================== -->
+                    <section id="tab-summary" class="hidden space-y-5">
+                        <!-- Summary Acceptance Matrix (COC & CFA by Year) -->
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                            <!-- COC Summary Table -->
+                            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+                                <div class="px-5 py-3.5 bg-gradient-to-r from-amber-500 to-orange-500 text-white flex items-center justify-between">
+                                    <div class="flex items-center gap-2">
+                                        <i class="fa-solid fa-certificate"></i>
+                                        <h3 class="font-black text-sm tracking-wide uppercase">Status of COC (By Year)</h3>
+                                    </div>
+                                    <span class="text-[10px] font-bold bg-white/20 px-2 py-0.5 rounded-full">Excl. MAINT</span>
+                                </div>
+                                <div class="overflow-x-auto">
+                                    <table class="w-full text-center text-xs md:text-sm">
+                                        <thead class="bg-slate-50 text-slate-500 font-bold border-b border-slate-200">
+                                            <tr>
+                                                <th class="py-2.5 px-3 text-left">Year</th>
+                                                <th class="py-2.5 px-2">Total</th>
+                                                <th class="py-2.5 px-2">Completed</th>
+                                                <th class="py-2.5 px-2 text-emerald-600">w/ COC</th>
+                                                <th class="py-2.5 px-2 text-rose-600">w/o COC</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="summary-coc-tbody" class="divide-y divide-slate-100 font-bold text-slate-700">
+                                            <!-- Populated by JS -->
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+
+                            <!-- CFA Summary Table -->
+                            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+                                <div class="px-5 py-3.5 bg-gradient-to-r from-blue-600 to-indigo-600 text-white flex items-center justify-between">
+                                    <div class="flex items-center gap-2">
+                                        <i class="fa-solid fa-file-signature"></i>
+                                        <h3 class="font-black text-sm tracking-wide uppercase">Status of CFA (By Year)</h3>
+                                    </div>
+                                    <span class="text-[10px] font-bold bg-white/20 px-2 py-0.5 rounded-full">Excl. MAINT</span>
+                                </div>
+                                <div class="overflow-x-auto">
+                                    <table class="w-full text-center text-xs md:text-sm">
+                                        <thead class="bg-slate-50 text-slate-500 font-bold border-b border-slate-200">
+                                            <tr>
+                                                <th class="py-2.5 px-3 text-left">Year</th>
+                                                <th class="py-2.5 px-2">Total</th>
+                                                <th class="py-2.5 px-2">COC</th>
+                                                <th class="py-2.5 px-2 text-emerald-600">w/ CFA</th>
+                                                <th class="py-2.5 px-2 text-rose-600">w/o CFA</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="summary-cfa-tbody" class="divide-y divide-slate-100 font-bold text-slate-700">
+                                            <!-- Populated by JS -->
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Role / Engineer Breakdown -->
+                        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5">
+                            <div class="flex items-center justify-between mb-4 flex-wrap gap-2">
+                                <div>
+                                    <h3 id="team-breakdown-title" class="font-black text-slate-800 text-base">Engineer Performance Breakdown</h3>
+                                    <p id="team-breakdown-sub" class="text-xs font-medium text-slate-400">CA completion &amp; pending deadlines across the team</p>
+                                </div>
+                            </div>
+                            <div id="team-breakdown-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                                <!-- Populated by JS -->
+                            </div>
+                        </div>
+                    </section>
+
                 </div>
-                <div class="nav-item" id="nav-tasks" onclick="switchTab('tasks')">
-                    <i class="fa-solid fa-list-check"></i>
-                    <span>Task</span>
-                </div>
-                <div class="nav-item">
-                    <i class="fa-regular fa-clock"></i>
-                    <span>Time Off</span>
-                </div>
-                <div class="nav-item">
-                    <i class="fa-regular fa-comment-dots"></i>
-                    <span>Chat</span>
-                </div>
-                <div class="nav-item">
-                    <i class="fa-solid fa-ellipsis"></i>
-                    <span>More</span>
-                </div>
+            </main>
+
+            <!-- MOBILE BOTTOM NAVIGATION (Hidden on md+) -->
+            <nav class="md:hidden bottom-nav bg-white border-t border-slate-200 flex justify-around pt-2.5 shrink-0 z-30">
+                <button onclick="switchTab('dashboard')" data-nav="dashboard" class="mobile-nav-btn flex flex-col items-center gap-1 text-[11px] font-bold px-3 py-1 rounded-xl transition-colors">
+                    <i class="fa-solid fa-chart-pie text-lg"></i>
+                    <span>Dashboard</span>
+                </button>
+                <button onclick="switchTab('cfa')" data-nav="cfa" class="mobile-nav-btn relative flex flex-col items-center gap-1 text-[11px] font-bold px-3 py-1 rounded-xl transition-colors">
+                    <i class="fa-solid fa-file-signature text-lg"></i>
+                    <span>CFA</span>
+                    <span id="mobile-badge-cfa" class="hidden absolute top-0 right-1.5 w-2 h-2 rounded-full bg-rose-500"></span>
+                </button>
+                <button onclick="switchTab('coc')" data-nav="coc" class="mobile-nav-btn relative flex flex-col items-center gap-1 text-[11px] font-bold px-3 py-1 rounded-xl transition-colors">
+                    <i class="fa-solid fa-hourglass-half text-lg"></i>
+                    <span>COC</span>
+                    <span id="mobile-badge-coc" class="hidden absolute top-0 right-1.5 w-2 h-2 rounded-full bg-amber-500"></span>
+                </button>
+                <button onclick="switchTab('summary')" data-nav="summary" class="mobile-nav-btn flex flex-col items-center gap-1 text-[11px] font-bold px-3 py-1 rounded-xl transition-colors">
+                    <i class="fa-solid fa-layer-group text-lg"></i>
+                    <span>Summary</span>
+                </button>
             </nav>
 
         </div>
     </div>
 
+    <!-- ==================== PROJECT DETAIL MODAL ==================== -->
+    <div id="project-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-end md:items-center justify-center p-0 md:p-4" onclick="closeProjectModal(event)">
+        <div class="animate-modal bg-white w-full md:max-w-xl rounded-t-3xl md:rounded-3xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col" onclick="event.stopPropagation()">
+            <!-- Modal Header -->
+            <div id="modal-header-bg" class="px-6 py-4 bg-gradient-to-r from-blue-600 to-indigo-600 text-white flex items-start justify-between gap-3 shrink-0">
+                <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span id="modal-contract-id" class="text-lg font-black tracking-tight">25GA0001</span>
+                        <span id="modal-fund-badge" class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-white/20">GAA</span>
+                        <span id="modal-year-badge" class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-white/20">CY 2025</span>
+                    </div>
+                    <p id="modal-status-subtitle" class="text-xs font-bold text-white/85 mt-1">Status</p>
+                </div>
+                <button onclick="closeProjectModal()" class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center transition-colors shrink-0">
+                    <i class="fa-solid fa-xmark text-sm"></i>
+                </button>
+            </div>
+
+            <!-- Modal Body -->
+            <div class="p-5 md:p-6 overflow-y-auto custom-scroll space-y-4 text-sm">
+                <div>
+                    <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Project Name</p>
+                    <p id="modal-project-name" class="font-bold text-slate-800 mt-0.5 leading-snug">—</p>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 rounded-2xl p-3.5 border border-slate-200/70">
+                    <div>
+                        <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Contractor</p>
+                        <p id="modal-contractor" class="font-bold text-slate-800 text-xs mt-0.5">—</p>
+                    </div>
+                    <div>
+                        <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Location</p>
+                        <p id="modal-location" class="font-bold text-slate-800 text-xs mt-0.5">—</p>
+                    </div>
+                    <div>
+                        <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Contract Amount</p>
+                        <p id="modal-amount" class="font-black text-blue-700 text-sm mt-0.5">—</p>
+                    </div>
+                    <div>
+                        <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">PDO Status</p>
+                        <p id="modal-pdo-status" class="font-bold text-slate-800 text-xs mt-0.5">—</p>
+                    </div>
+                </div>
+
+                <!-- Timeline Grid -->
+                <div>
+                    <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-2">Acceptance &amp; Contract Timeline</p>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                        <div class="p-2.5 rounded-xl border border-slate-200 bg-white">
+                            <p class="text-[10px] font-bold text-slate-400">NTP Date</p>
+                            <p id="modal-ntp" class="text-xs font-extrabold text-slate-800 mt-0.5">—</p>
+                        </div>
+                        <div class="p-2.5 rounded-xl border border-slate-200 bg-white">
+                            <p class="text-[10px] font-bold text-slate-400">Orig. Expiry</p>
+                            <p id="modal-expiry" class="text-xs font-extrabold text-slate-800 mt-0.5">—</p>
+                        </div>
+                        <div class="p-2.5 rounded-xl border border-slate-200 bg-white">
+                            <p class="text-[10px] font-bold text-slate-400">Completion Date</p>
+                            <p id="modal-completion" class="text-xs font-extrabold text-slate-800 mt-0.5">—</p>
+                        </div>
+                        <div class="p-2.5 rounded-xl border border-blue-200 bg-blue-50/50">
+                            <p class="text-[10px] font-bold text-blue-500">Date of COC</p>
+                            <p id="modal-coc" class="text-xs font-black text-blue-900 mt-0.5">—</p>
+                        </div>
+                        <div class="p-2.5 rounded-xl border border-emerald-200 bg-emerald-50/50">
+                            <p class="text-[10px] font-bold text-emerald-600">Date of CA</p>
+                            <p id="modal-ca" class="text-xs font-black text-emerald-900 mt-0.5">—</p>
+                        </div>
+                        <div id="modal-punchlist-box" class="p-2.5 rounded-xl border border-slate-200 bg-white">
+                            <p class="text-[10px] font-bold text-slate-400">Punchlist</p>
+                            <p id="modal-punchlist" class="text-xs font-black text-slate-800 mt-0.5">—</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Assigned Team -->
+                <div>
+                    <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-2">Assigned Project Team</p>
+                    <div class="grid grid-cols-2 gap-2 text-xs">
+                        <div class="flex items-center gap-2 p-2 rounded-xl bg-slate-50 border border-slate-100">
+                            <span class="px-1.5 py-0.5 rounded bg-blue-600 text-white font-black text-[10px]">PE</span>
+                            <span id="modal-pe" class="font-bold text-slate-700 truncate">—</span>
+                        </div>
+                        <div class="flex items-center gap-2 p-2 rounded-xl bg-slate-50 border border-slate-100">
+                            <span class="px-1.5 py-0.5 rounded bg-purple-600 text-white font-black text-[10px]">PI</span>
+                            <span id="modal-pi" class="font-bold text-slate-700 truncate">—</span>
+                        </div>
+                        <div class="flex items-center gap-2 p-2 rounded-xl bg-slate-50 border border-slate-100">
+                            <span class="px-1.5 py-0.5 rounded bg-orange-600 text-white font-black text-[10px]">RE</span>
+                            <span id="modal-re" class="font-bold text-slate-700 truncate">—</span>
+                        </div>
+                        <div class="flex items-center gap-2 p-2 rounded-xl bg-slate-50 border border-slate-100">
+                            <span class="px-1.5 py-0.5 rounded bg-rose-600 text-white font-black text-[10px]">QE</span>
+                            <span id="modal-qe" class="font-bold text-slate-700 truncate">—</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script>
+        // ====================================================================
+        // CONFIGURATION & GOOGLE SHEETS AUTH (Copied & Upgraded from Monitoring)
+        // ====================================================================
         const API_CONFIG = {
-            SPREADSHEET_ID: "1LSYLZ7tfSeVupQMPsCOHG4SlnzPQqOAIe03QI1qRMr8", 
+            SPREADSHEET_ID: "1LSYLZ7tfSeVupQMPsCOHG4SlnzPQqOAIe03QI1qRMr8",
             SERVICE_ACCOUNT: {
                 "client_email": "pcma-mobile@gold-mode-473811-c6.iam.gserviceaccount.com",
-                "private_key": `-----BEGIN PRIVATE KEY-----\nMIIEvwIBADANBgkqhkiG9w0BAQEFAASCBKkwggSlAgEAAoIBAQC1sEJI1CN6V8mj\nAhBvpiLC7JOEbrFFxsvqbzJjitbDRbyRhbk7prF1NQqAz0OV8l+9/v69UJ3ddGmE\n3Oq4EEqgOmeEpfdSeJeMa+alsc0H+1E2EmWLnhGNv/ot91osgokv7tUG7p/WnGSf\n0IP2bmbbEmQfhganvTCTmhTASHUSK32O+ZmYklYwqs9qptWCFjS3lj+uhaQ2nAFQ\nGCloj6go1aRbQTGxDygwwxtK08v68EuApslm5qs/x08gnj1UEV/FfHDUvUbCswm2\nIRTULJqNoGTYNs4DxbUJClUwcf72xmddbiE/CbOWs1g626obziGNe6/Dq74Ws5IR\nj39h8S57AgMBAAECggEAPUZdDH/TGUM7Iykijuz6Yz/zPmIwkiZKBl4LIewkowXF\nY1S0lGwTBELnsGp2Uj9ET+kMU5+5JgNJRQBWfs4rxN79o4xvnVZDUh3f0zjkO5Fk\nIbbRnWUpaWN6Bf+aX1GE3/AN00EuEex7uTRTFQzFzpNkxgbm/rI9DEKWRgUJyp7j\nwrbzhTp2cRRrQaPtONZej68dUtkkAsd2rlt3Reht3/NCdmNRTjpRHqiICZvuZuHe\njebcK/ewVZWqW9XpwVMfjhZeyBnfzNqRElNxF4BtodjmSpw+TkWyPK9obVFEBDG5\nFeRxBk6aTdutNkIN2uXOPFBP7UV4evsD3fiuYMRFvQKBgQDbiMwo80cLbnV7fuq/\nSr1y2i/mj8XDVX6xOJWDXOhrHNEDcTpYHp5Ey5qQwQhkGOiK/aUJWfWHJGMLM7DY\n7l6nvRe+oX/1inocjKMkiq5TGDvptBv2T9rz0K3LFueFNcxAv7445GgCsFADgYBM\n67reu9QcmT6Uis2nUffzcleGNQKBgQDT3ibtkMmkeDi3sl1uY9PudlZqnCcP11Pi\nQJF4+thJYjN/bYBKA3F4GhRZzEKxW6jjF/mQ/kZDLHJeGI4Y0ETpz76kB4gSO1zc\lsKZnGBvfug2Oz7/fnPfdpMdSsaFS9AHOHTm7TAiyMuSXciJ1Sy5LxVeELP91cbJ\nBsJtKX+37wKBgQDFKUSB+orxn1Bvivp0tkESpxWh8blgxqWzr+fHRGeP2x90Afqu\nLUFi86BrJJHOo/gk68uObHZv2qQA6XmIOfxUlSSAFjb/ZFBq13ulU89f3UHhj9oV\nCn7Pvbh3zqg7IKfB9vJ10dv/ni0eGO4LJyJ66yGCVba4XTh5bspKn4QviQKBgQCi\nud3sWWiGilAFx1k7kDEW1o1JFOZrpFcpT65r3T6CHoqvNMt0DXD5bg5zag9Pabct\ntRxZ4PLWZSzyWKnLJSvI6WbjVWWNm0qXorOUiCcJe8+e16JrWhRlbg1QUj5n4vLE\nmPgw5bwy+0ZgBOgh9TmEgkVHGk0kiS1E+Ywbi+QswQKBgQDOI10/zjkwXOmqHlX7\n7nkuSIG9Kojrt2XWIsecZ9xP4lnIq6oyBUxDLaj3MaSnGeuvJZjDHa7YxqyAZvOO\nPxJ2F55gm4PME6obOldAw8rWdTWmlpG5rm679Q01nupwlC5+rJPqSzW/GpibKjZa\ni2e4E1vAOiqCrUlBSDcvD1r+/g==\n-----END PRIVATE KEY-----`
+                "private_key": `-----BEGIN PRIVATE KEY-----\nMIIEvwIBADANBgkqhkiG9w0BAQEFAASCBKkwggSlAgEAAoIBAQC1sEJI1CN6V8mj\nAhBvpiLC7JOEbrFFxsvqbzJjitbDRbyRhbk7prF1NQqAz0OV8l+9/v69UJ3ddGmE\n3Oq4EEqgOmeEpfdSeJeMa+alsc0H+1E2EmWLnhGNv/ot91osgokv7tUG7p/WnGSf\n0IP2bmbbEmQfhganvTCTmhTASHUSK32O+ZmYklYwqs9qptWCFjS3lj+uhaQ2nAFQ\nGCloj6go1aRbQTGxDygwwxtK08v68EuApslm5qs/x08gnj1UEV/FfHDUvUbCswm2\nIRTULJqNoGTYNs4DxbUJClUwcf72xmddbiE/CbOWs1g626obziGNe6/Dq74Ws5IR\nj39h8S57AgMBAAECggEAPUZdDH/TGUM7Iykijuz6Yz/zPmIwkiZKBl4LIewkowXF\nY1S0lGwTBELnsGp2Uj9ET+kMU5+5JgNJRQBWfs4rxN79o4xvnVZDUh3f0zjkO5Fk\nIbbRnWUpaWN6Bf+aX1GE3/AN00EuEex7uTRTFQzFzpNkxgbm/rI9DEKWRgUJyp7j\nwrbzhTp2cRRrQaPtONZej68dUtkkAsd2rlt3Reht3/NCdmNRTjpRHqiICZvuZuHe\njebcK/ewVZWqW9XpwVMfjhZeyBnfzNqRElNxF4BtodjmSpw+TkWyPK9obVFEBDG5\nFeRxBk6aTdutNkIN2uXOPFBP7UV4evsD3fiuYMRFvQKBgQDbiMwo80cLbnV7fuq/\nSr1y2i/mj8XDVX6xOJWDXOhrHNEDcTpYHp5Ey5qQwQhkGOiK/aUJWfWHJGMLM7DY\n7l6nvRe+oX/1inocjKMkiq5TGDvptBv2T9rz0K3LFueFNcxAv7445GgCsFADgYBM\n67reu9QcmT6Uis2nUffzcleGNQKBgQDT3ibtkMmkeDi3sl1uY9PudlZqnCcP11Pi\nQJF4+thJYjN/bYBKA3F4GhRZzEKxW6jjF/mQ/kZDLHJeGI4Y0ETpz76kB4gSO1zc\nlsKZnGBvfug2Oz7/fnPfdpMdSsaFS9AHOHTm7TAiyMuSXciJ1Sy5LxVeELP91cbJ\nBsJtKX+37wKBgQDFKUSB+orxn1Bvivp0tkESpxWh8blgxqWzr+fHRGeP2x90Afqu\nLUFi86BrJJHOo/gk68uObHZv2qQA6XmIOfxUlSSAFjb/ZFBq13ulU89f3UHhj9oV\nCn7Pvbh3zqg7IKfB9vJ10dv/ni0eGO4LJyJ66yGCVba4XTh5bspKn4QviQKBgQCi\nud3sWWiGilAFx1k7kDEW1o1JFOZrpFcpT65r3T6CHoqvNMt0DXD5bg5zag9Pabct\ntRxZ4PLWZSzyWKnLJSvI6WbjVWWNm0qXorOUiCcJe8+e16JrWhRlbg1QUj5n4vLE\nmPgw5bwy+0ZgBOgh9TmEgkVHGk0kiS1E+Ywbi+QswQKBgQDOI10/zjkwXOmqHlX7\n7nkuSIG9Kojrt2XWIsecZ9xP4lnIq6oyBUxDLaj3MaSnGeuvJZjDHa7YxqyAZvOO\nPxJ2F55gm4PME6obOldAw8rWdTWmlpG5rm679Q01nupwlC5+rJPqSzW/GpibKjZa\ni2e4E1vAOiqCrUlBSDcvD1r+/g==\n-----END PRIVATE KEY-----`
             }
         };
+
+        const ADMIN_KEY = "__ADMIN__";
 
         class GoogleSheetsAPI {
             static _oauthToken = null;
@@ -343,56 +651,143 @@
                 if (this._oauthToken && this._tokenExp > Date.now()) return this._oauthToken;
                 const header = { alg: "RS256", typ: "JWT" };
                 const now = Math.floor(Date.now() / 1000);
-                const claim = { iss: API_CONFIG.SERVICE_ACCOUNT.client_email, scope: "https://www.googleapis.com/auth/spreadsheets.readonly", aud: "https://oauth2.googleapis.com/token", exp: now + 3600, iat: now };
+                const claim = {
+                    iss: API_CONFIG.SERVICE_ACCOUNT.client_email,
+                    scope: "https://www.googleapis.com/auth/spreadsheets.readonly",
+                    aud: "https://oauth2.googleapis.com/token",
+                    exp: now + 3600,
+                    iat: now
+                };
                 const sHeader = JSON.stringify(header);
                 const sClaim = JSON.stringify(claim);
                 const sJWS = KJUR.jws.JWS.sign("RS256", sHeader, sClaim, API_CONFIG.SERVICE_ACCOUNT.private_key);
 
                 const res = await fetch("https://oauth2.googleapis.com/token", {
-                    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+                    method: "POST",
+                    headers: { "Content-Type": "application/x-www-form-urlencoded" },
                     body: `grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer&assertion=${sJWS}`
                 });
-                
+
                 const data = await res.json();
                 if (data.access_token) {
                     this._oauthToken = data.access_token;
                     this._tokenExp = Date.now() + (data.expires_in * 1000) - 60000;
                     return data.access_token;
                 } else {
-                    throw new Error("Auth Failed");
+                    throw new Error("Google Auth Failed");
                 }
+            }
+
+            static async fetchAllMonitoringSheets() {
+                const token = await this.getAuthToken();
+                const batchUrl = `https://sheets.googleapis.com/v4/spreadsheets/${API_CONFIG.SPREADSHEET_ID}/values:batchGet?ranges=DATE!A3:ZZ&ranges=PDO!A3:ZZ&ranges=VO!A3:ZZ&ranges=PE!A1:ZZ`;
+                const res = await fetch(batchUrl, {
+                    headers: { Authorization: `Bearer ${token}` }
+                });
+                if (!res.ok) throw new Error(`Sheets API Error (${res.status})`);
+                const json = await res.json();
+                return {
+                    dateValues: (json.valueRanges[0] && json.valueRanges[0].values) || [],
+                    pdoValues:  (json.valueRanges[1] && json.valueRanges[1].values) || [],
+                    voValues:   (json.valueRanges[2] && json.valueRanges[2].values) || [],
+                    peValues:   (json.valueRanges[3] && json.valueRanges[3].values) || []
+                };
             }
         }
 
+        // ====================================================================
+        // APPLICATION STATE
+        // ====================================================================
+        let rawSheetsCache = null;
+
         let appState = {
             currentUser: "",
+            isAdmin: false,
             userImage: "",
-            allProjects: [],
+            activeTab: "dashboard",
             selectedYear: "All Years",
-            currentTaskFilter: "ALL"
+
+            // Parsed datasets (already MAINT-excluded & user-filtered)
+            cfaProjects: [],
+            cocWaitingProjects: [],
+            allPdoRecords: [],
+            dateLookupMap: {},
+
+            // Summary matrices (Excl. MAINT, scoped to current user/admin)
+            cocSummaryByYear: {},
+            cfaSummaryByYear: {},
+
+            // Filters & Search
+            cfaFilterStatus: "ALL",
+            cfaPunchlistOnly: false,
+            cfaSearchQuery: "",
+            cfaSortBy: "urgency",
+
+            cocSearchQuery: "",
+            cocSortBy: "lapsed-desc",
+
+            // Modal record lookup
+            projectsById: {}
         };
 
-        // On Page Load: Check for saved login
-document.addEventListener('DOMContentLoaded', () => {
+        // ====================================================================
+        // STARTUP
+        // ====================================================================
+        document.addEventListener('DOMContentLoaded', async () => {
             const savedUser = localStorage.getItem('loggedInUser');
             if (savedUser) {
                 appState.currentUser = savedUser;
+                appState.isAdmin = (savedUser === ADMIN_KEY);
                 document.getElementById('login-screen').classList.add('hidden');
-                document.getElementById('loading-screen').classList.remove('hidden');
-                document.getElementById('loading-screen').classList.add('flex');
-                fetchAllData();
+                showLoadingScreen(true);
+                await loadBatchAndInit();
             } else {
-                // If not logged in, fetch the list of names for the dropdown
-                loadDropdownNames();
+                // Pre-fetch all 4 sheets in 1 batch while user is on login screen
+                await preloadForLogin();
             }
         });
 
-        function normalizeHeader(str) { return (str || "").toString().replace(/\s+/g, " ").trim().toLowerCase(); }
+        async function preloadForLogin() {
+            const badge = document.getElementById('login-sync-badge');
+            try {
+                rawSheetsCache = await GoogleSheetsAPI.fetchAllMonitoringSheets();
+                populateLoginDropdown(rawSheetsCache.dateValues);
+                badge.className = "inline-flex items-center gap-1.5 text-[11px] font-bold px-3 py-1 rounded-full bg-emerald-50 text-emerald-700";
+                badge.innerHTML = `<i class="fa-solid fa-circle-check"></i> Database Ready`;
+            } catch (err) {
+                console.error("Preload failed:", err);
+                badge.className = "inline-flex items-center gap-1.5 text-[11px] font-bold px-3 py-1 rounded-full bg-rose-50 text-rose-600";
+                badge.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> Sync Failed`;
+                document.getElementById('username-input').innerHTML = `<option value="" disabled selected>Error loading names. Refresh page.</option>`;
+            }
+        }
+
+        function showLoadingScreen(show) {
+            const el = document.getElementById('loading-screen');
+            if (show) {
+                el.classList.remove('hidden');
+                el.classList.add('flex');
+            } else {
+                el.classList.add('hidden');
+                el.classList.remove('flex');
+            }
+        }
+
+        // ====================================================================
+        // PARSING HELPERS
+        // ====================================================================
+        function normalizeHeader(str) {
+            return (str || "").toString().replace(/\s+/g, " ").trim().toLowerCase();
+        }
 
         function parseDateObj(v) {
             if (!v) return null;
-            if (!isNaN(v) && Number(v) > 20000) return new Date((Number(v) - (25567 + 2)) * 86400 * 1000);
-            const d = new Date(v);
+            const s = String(v).trim();
+            if (!s || s === "-" || s.toLowerCase().includes("n/a")) return null;
+            if (!isNaN(s) && Number(s) > 20000) {
+                return new Date((Number(s) - (25567 + 2)) * 86400 * 1000);
+            }
+            const d = new Date(s);
             return isNaN(d.getTime()) ? null : d;
         }
 
@@ -401,456 +796,1182 @@ document.addEventListener('DOMContentLoaded', () => {
             return d.toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: '2-digit' });
         }
 
+        function formatCurrency(num) {
+            if (!num || isNaN(num)) return "—";
+            return "₱ " + new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(num);
+        }
+
         function calculateDaysDiff(startDate, endDate) {
-            return Math.ceil((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24));
+            const s = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
+            const e = new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate());
+            return Math.round((e.getTime() - s.getTime()) / (1000 * 60 * 60 * 24));
         }
 
+        function escapeHtml(str) {
+            return String(str || "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;");
+        }
 
-async function loadDropdownNames() {
-            try {
-                const token = await GoogleSheetsAPI.getAuthToken();
-                const headers = { Authorization: `Bearer ${token}` };
-                
-                // Fetch data from the DATE sheet
-                const dateRes = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${API_CONFIG.SPREADSHEET_ID}/values/DATE!A1:ZZ`, { headers });
-                
-                if (!dateRes.ok) return;
-                const dateData = await dateRes.json();
-                const values = dateData.values;
-                if (!values || values.length < 3) return;
+        // ====================================================================
+        // LOGIN DROPDOWN & AUTH HANDLERS
+        // ====================================================================
+        function populateLoginDropdown(dateValues) {
+            if (!dateValues || dateValues.length < 2) return;
+            const headersRow = dateValues[0].map(normalizeHeader);
 
-                const headersRow = values[2].map(normalizeHeader);
-                
-                // Find column numbers
-                let colPE = headersRow.findIndex(h => h === "pe" || h.includes("project engineer"));
-                let colPI = headersRow.findIndex(h => h === "pi" || h.includes("project inspector"));
-                let colRE = headersRow.findIndex(h => h === "re" || h.includes("resident engineer"));
-                let colQE = headersRow.findIndex(h => h === "qe" || h.includes("quantity engineer") || h.includes("materials"));
+            let colPE = headersRow.findIndex(h => h === "pe" || h.includes("project engineer"));
+            let colPI = headersRow.findIndex(h => h === "pi" || h.includes("project inspector"));
+            let colRE = headersRow.findIndex(h => h === "re" || h.includes("resident engineer"));
+            let colQE = headersRow.findIndex(h => h === "qe" || h.includes("quantity engineer") || h.includes("materials"));
 
-                const peSet = new Set(), piSet = new Set(), reSet = new Set(), qeSet = new Set();
+            if (colPE === -1) colPE = 1;
+            if (colPI === -1) colPI = 2;
+            if (colRE === -1) colRE = 3;
+            if (colQE === -1) colQE = 4;
 
-                // Extract unique names
-                for (let i = 3; i < values.length; i++) {
-                    const row = values[i];
-                    if (colPE >= 0 && row[colPE] && row[colPE].trim() && row[colPE].trim() !== "—") peSet.add(row[colPE].trim());
-                    if (colPI >= 0 && row[colPI] && row[colPI].trim() && row[colPI].trim() !== "—") piSet.add(row[colPI].trim());
-                    if (colRE >= 0 && row[colRE] && row[colRE].trim() && row[colRE].trim() !== "—") reSet.add(row[colRE].trim());
-                    if (colQE >= 0 && row[colQE] && row[colQE].trim() && row[colQE].trim() !== "—") qeSet.add(row[colQE].trim());
-                }
+            const peSet = new Set(), piSet = new Set(), reSet = new Set(), qeSet = new Set();
 
-                // Build Dropdown HTML
-                let html = `<option value="" disabled selected>Select your name...</option>`;
-                
-                const buildOptGroup = (label, set) => {
-                    if (set.size === 0) return '';
-                    let groupHtml = `<optgroup label="${label}">`;
-                    Array.from(set).sort().forEach(name => {
-                        groupHtml += `<option value="${name}">${name}</option>`;
-                    });
-                    groupHtml += `</optgroup>`;
-                    return groupHtml;
+            for (let i = 1; i < dateValues.length; i++) {
+                const row = dateValues[i];
+                if (!row) continue;
+                const clean = (idx) => {
+                    const v = idx >= 0 && row[idx] ? String(row[idx]).trim() : "";
+                    return (v && v !== "—" && v !== "-") ? v : "";
                 };
-
-                html += buildOptGroup("PE (Project Engineer)", peSet);
-                html += buildOptGroup("PI (Project Inspector)", piSet);
-                html += buildOptGroup("RE (Resident Engineer)", reSet);
-                html += buildOptGroup("QE (Quantity Engineer)", qeSet);
-
-                document.getElementById('username-input').innerHTML = html;
-
-            } catch (err) {
-                console.error("Error loading names:", err);
-                document.getElementById('username-input').innerHTML = `<option value="" disabled selected>Error loading names. Please refresh.</option>`;
+                if (clean(colPE)) peSet.add(clean(colPE));
+                if (clean(colPI)) piSet.add(clean(colPI));
+                if (clean(colRE)) reSet.add(clean(colRE));
+                if (clean(colQE)) qeSet.add(clean(colQE));
             }
+
+            let html = `<option value="" disabled selected>Select Admin or Engineer Name...</option>`;
+            html += `<option value="${ADMIN_KEY}">👑 Admin (All Engineers)</option>`;
+
+            const buildOptGroup = (label, set) => {
+                if (set.size === 0) return "";
+                let g = `<optgroup label="${label}">`;
+                Array.from(set).sort().forEach(name => {
+                    g += `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`;
+                });
+                g += `</optgroup>`;
+                return g;
+            };
+
+            html += buildOptGroup("PE (Project Engineer)", peSet);
+            html += buildOptGroup("PI (Project Inspector)", piSet);
+            html += buildOptGroup("RE (Resident Engineer)", reSet);
+            html += buildOptGroup("QE (Quantity Engineer)", qeSet);
+
+            document.getElementById('username-input').innerHTML = html;
         }
 
-
-async function handleLogin() {
+        async function handleLogin() {
             const username = document.getElementById('username-input').value.trim();
             const errDiv = document.getElementById('login-error');
 
-            if (!username) { 
-                errDiv.innerText = "Please select your Name."; 
-                errDiv.classList.remove('hidden'); 
-                return; 
+            if (!username) {
+                errDiv.innerText = "Please select Admin or your Name.";
+                errDiv.classList.remove('hidden');
+                return;
             }
 
             errDiv.classList.add('hidden');
             appState.currentUser = username;
-            
+            appState.isAdmin = (username === ADMIN_KEY);
             localStorage.setItem('loggedInUser', username);
 
             document.getElementById('login-screen').classList.add('hidden');
-            document.getElementById('loading-screen').classList.remove('hidden');
-            document.getElementById('loading-screen').classList.add('flex');
+            showLoadingScreen(true);
 
-            await fetchAllData();
+            await loadBatchAndInit();
         }
 
         function handleLogout() {
             localStorage.removeItem('loggedInUser');
             appState.currentUser = "";
+            appState.isAdmin = false;
             appState.userImage = "";
-            
+            appState.selectedYear = "All Years";
+            appState.cfaFilterStatus = "ALL";
+            appState.cfaPunchlistOnly = false;
+
             document.getElementById('main-app').classList.add('hidden');
-            
             document.getElementById('login-screen').classList.remove('hidden');
-            document.getElementById('username-input').value = "";
 
-            
-            switchTab('home');
-        }
-
-        async function fetchAllData() {
-            try {
-                const token = await GoogleSheetsAPI.getAuthToken();
-                const headers = { Authorization: `Bearer ${token}` };
-
-                try {
-                    const peRes = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${API_CONFIG.SPREADSHEET_ID}/values/PE!A1:ZZ`, { headers });
-                    if (peRes.ok) {
-                        const peData = await peRes.json();
-                        if (peData.values) {
-                            for (let i = 0; i < peData.values.length; i++) {
-                                const row = peData.values[i];
-                                const nameInColB = row[1] ? String(row[1]).toLowerCase().trim() : "";
-                                
-                                if (nameInColB === appState.currentUser.toLowerCase()) {
-                                    const imageId = row[25] ? String(row[25]).trim() : ""; 
-                                    if (imageId) {
-                                        if (imageId.startsWith('http')) {
-                                            appState.userImage = imageId;
-                                        } else {
-                                            appState.userImage = `https://drive.google.com/uc?export=view&id=${imageId}`;
-                                        }
-                                    }
-                                    break; 
-                                }
-                            }
-                        }
-                    }
-                } catch (err) {
-                    console.warn("Could not load image from PE sheet:", err);
-                }
-
-                const dateRes = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${API_CONFIG.SPREADSHEET_ID}/values/DATE!A1:ZZ`, { headers });
-                if (!dateRes.ok) throw new Error("Failed to fetch project data from DATE sheet.");
-                const dateData = await dateRes.json();
-                
-                processSheetData(dateData.values);
-                
-            } catch (error) {
-                document.getElementById('loading-screen').classList.add('hidden');
-                document.getElementById('login-screen').classList.remove('hidden');
-                document.getElementById('login-error').innerText = "Error syncing data. " + error.message;
-                document.getElementById('login-error').classList.remove('hidden');
+            if (rawSheetsCache && rawSheetsCache.dateValues) {
+                populateLoginDropdown(rawSheetsCache.dateValues);
+                const badge = document.getElementById('login-sync-badge');
+                badge.className = "inline-flex items-center gap-1.5 text-[11px] font-bold px-3 py-1 rounded-full bg-emerald-50 text-emerald-700";
+                badge.innerHTML = `<i class="fa-solid fa-circle-check"></i> Database Ready`;
+            } else {
+                preloadForLogin();
             }
         }
 
-function processSheetData(values) {
-            if (!values || values.length < 3) return;
+        async function refreshAllData() {
+            const deskIcon = document.getElementById('desktop-sync-icon');
+            const mobIcon = document.getElementById('mobile-sync-icon');
+            if (deskIcon) deskIcon.classList.add('fa-spin');
+            if (mobIcon) mobIcon.classList.add('fa-spin');
 
-            const headers = values[2].map(normalizeHeader);
-            
+            rawSheetsCache = null;
+            await loadBatchAndInit();
+
+            if (deskIcon) deskIcon.classList.remove('fa-spin');
+            if (mobIcon) mobIcon.classList.remove('fa-spin');
+        }
+
+        // ====================================================================
+        // BATCH FETCHING & PROCESSING (FROM MONITORING APP)
+        // ====================================================================
+        async function loadBatchAndInit() {
+            try {
+                if (!rawSheetsCache) {
+                    rawSheetsCache = await GoogleSheetsAPI.fetchAllMonitoringSheets();
+                }
+
+                processBatchData(rawSheetsCache);
+
+                showLoadingScreen(false);
+                document.getElementById('main-app').classList.remove('hidden');
+
+                const syncLbl = document.getElementById('last-synced-label');
+                if (syncLbl) {
+                    const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                    syncLbl.innerHTML = `<i class="fa-regular fa-clock mr-1"></i> Synced ${timeStr}`;
+                }
+
+                initDashboardUI();
+            } catch (err) {
+                console.error(err);
+                showLoadingScreen(false);
+                document.getElementById('main-app').classList.add('hidden');
+                document.getElementById('login-screen').classList.remove('hidden');
+                const errDiv = document.getElementById('login-error');
+                errDiv.innerText = "Error syncing Google Sheets: " + err.message;
+                errDiv.classList.remove('hidden');
+            }
+        }
+
+        function buildPdoLookup(pdoValues) {
+            const map = {};
+            if (!pdoValues || pdoValues.length < 2) return map;
+
+            const cleanHeaders = pdoValues[0].map(h => String(h || '').toUpperCase().replace(/[\s\-_]/g, ''));
+            let colContractId = cleanHeaders.findIndex(h => h.includes('CONTRACTID') || h.includes('CONTRACT'));
+            if (colContractId === -1) colContractId = 0;
+
+            const rawHeaders = pdoValues[0].map(h => String(h || '').toUpperCase().trim());
+            const colNtp = rawHeaders.findIndex(h => h === 'NTP' || h === 'NOTICE TO PROCEED');
+            const colExpiry = rawHeaders.findIndex(h => h === 'ORIG. EXPIRY' || h === 'EXPIRY' || h === 'TARGET DATE' || h === 'COMPLETION DATE' || h.includes('EXPIRY'));
+            const colPE = rawHeaders.findIndex(h => h === 'PROJECT ENGINEER (PE)' || h.includes('PROJECT ENGINEER'));
+            const colContractor = rawHeaders.findIndex(h => h === 'CONTRACTOR' || h.includes('CONTRACTOR'));
+            const colProjectName = rawHeaders.findIndex(h => h === 'PROJECT NAME' || h.includes('TITLE'));
+            const colLocation = rawHeaders.findIndex(h => h === 'LOCATION' || h.includes('LOCATION'));
+            const colFund = rawHeaders.findIndex(h => h === 'FUND' || h.includes('FUND'));
+            const colYear = rawHeaders.findIndex(h => h === 'YEAR' || h.includes('YEAR'));
+            const colStatus = rawHeaders.findIndex(h => h === 'STATUS' || h.includes('STATUS'));
+
+            for (let i = 1; i < pdoValues.length; i++) {
+                const row = pdoValues[i];
+                if (!row) continue;
+                const contractId = String(row[colContractId] || '').trim();
+                if (!contractId) continue;
+
+                map[contractId] = {
+                    contractId,
+                    ntp: colNtp !== -1 && row[colNtp] ? String(row[colNtp]).trim() : '—',
+                    expiry: colExpiry !== -1 && row[colExpiry] ? String(row[colExpiry]).trim() : '—',
+                    pe: colPE !== -1 && row[colPE] ? String(row[colPE]).trim() : 'Unassigned',
+                    contractor: colContractor !== -1 && row[colContractor] ? String(row[colContractor]).trim() : 'Unknown Contractor',
+                    projectName: colProjectName !== -1 && row[colProjectName] ? String(row[colProjectName]).trim() : '—',
+                    location: colLocation !== -1 && row[colLocation] ? String(row[colLocation]).trim() : '—',
+                    fund: colFund !== -1 && row[colFund] ? String(row[colFund]).trim() : 'GAA',
+                    year: colYear !== -1 && row[colYear] ? String(row[colYear]).trim() : '',
+                    status: colStatus !== -1 && row[colStatus] ? String(row[colStatus]).trim() : ''
+                };
+            }
+            return map;
+        }
+
+        function buildVoLookup(voValues) {
+            const map = {};
+            if (!voValues || voValues.length < 2) return map;
+
+            const headers = voValues[0].map(h => String(h || '').toUpperCase().trim());
+            let colContractId = headers.findIndex(h => h.includes('CONTRACT'));
+            if (colContractId === -1) colContractId = 0;
+
+            const colRevCost = headers.findIndex(h => h === 'REV. CONTRACT COST' || h === 'REVISED CONTRACT COST');
+            const colCost = headers.findIndex(h => h === 'CONTRACT COST' || h === 'COST');
+
+            for (let i = 1; i < voValues.length; i++) {
+                const row = voValues[i];
+                if (!row) continue;
+                const contractId = String(row[colContractId] || '').trim();
+                if (!contractId) continue;
+
+                const revCostStr = colRevCost !== -1 ? String(row[colRevCost] || '').trim() : '';
+                const costStr = colCost !== -1 ? String(row[colCost] || '').trim() : '';
+                let finalAmount = 0;
+                if (revCostStr !== '') finalAmount = parseFloat(revCostStr.replace(/[^0-9.]/g, '')) || 0;
+                else if (costStr !== '') finalAmount = parseFloat(costStr.replace(/[^0-9.]/g, '')) || 0;
+
+                map[contractId] = finalAmount;
+            }
+            return map;
+        }
+
+        function buildPeImageLookup(peValues) {
+            const map = {};
+            if (!peValues) return map;
+            for (let i = 0; i < peValues.length; i++) {
+                const row = peValues[i];
+                if (!row) continue;
+                const name = row[1] ? String(row[1]).toLowerCase().trim() : "";
+                const imgId = row[25] ? String(row[25]).trim() : "";
+                if (name && imgId) {
+                    map[name] = imgId.startsWith('http')
+                        ? imgId
+                        : `https://drive.google.com/uc?export=view&id=${imgId}`;
+                }
+            }
+            return map;
+        }
+
+        function processBatchData({ dateValues, pdoValues, voValues, peValues }) {
+            const pdoLookup = buildPdoLookup(pdoValues);
+            const voLookup = buildVoLookup(voValues);
+            const peImageMap = buildPeImageLookup(peValues);
+
+            if (!appState.isAdmin) {
+                appState.userImage = peImageMap[appState.currentUser.toLowerCase()] || "";
+            } else {
+                appState.userImage = "";
+            }
+
+            appState.cfaProjects = [];
+            appState.cocWaitingProjects = [];
+            appState.cocSummaryByYear = {};
+            appState.cfaSummaryByYear = {};
+            appState.projectsById = {};
+
+            if (!dateValues || dateValues.length < 2) return;
+
+            const headers = dateValues[0].map(normalizeHeader);
+
             let colPE = headers.findIndex(h => h === "pe" || h.includes("project engineer"));
             let colPI = headers.findIndex(h => h === "pi" || h.includes("project inspector"));
             let colRE = headers.findIndex(h => h === "re" || h.includes("resident engineer"));
             let colQE = headers.findIndex(h => h === "qe" || h.includes("quantity engineer") || h.includes("materials"));
-            
-            if (colPE === -1) colPE = 1; 
-            if (colPI === -1) colPI = 2; 
-            if (colRE === -1) colRE = 3; 
-            if (colQE === -1) colQE = 4; 
 
-            const colID = headers.findIndex(h => h.includes("contract id") || h === "id");
+            if (colPE === -1) colPE = 1;
+            if (colPI === -1) colPI = 2;
+            if (colRE === -1) colRE = 3;
+            if (colQE === -1) colQE = 4;
+
+            const colID = headers.findIndex(h => h.includes("contract id") || h === "contractid" || h === "id" || h === "contract");
             const colName = headers.findIndex(h => h.includes("project name"));
             const colDateCA = headers.findIndex(h => h.includes("date of ca") || h.includes("ca date") || h === "ca");
             const colDateCOC = headers.findIndex(h => h.includes("date of coc") || h.includes("coc date") || h === "coc");
+            const colPunchlist = headers.findIndex(h => h.includes("remarks yes/no") || h.includes("punchlist"));
+            const colCompletion = headers.findIndex(h => h.includes("date of completion") || h === "completion");
             const colYear = headers.findIndex(h => h === "year");
 
-            appState.allProjects = [];
             const now = new Date();
-            now.setHours(0,0,0,0);
-            
+            now.setHours(0, 0, 0, 0);
             const userSearch = appState.currentUser.toLowerCase();
 
-            for (let i = 3; i < values.length; i++) {
-                const row = values[i];
-                if (!row || row.length === 0) continue; 
+            // Track IDs processed in DATE so we can include any extra PDO completed projects in Admin mode
+            const seenInDate = new Set();
 
-                const peName = colPE >= 0 && row[colPE] ? String(row[colPE]).toLowerCase() : "";
-                const piName = colPI >= 0 && row[colPI] ? String(row[colPI]).toLowerCase() : "";
-                const reName = colRE >= 0 && row[colRE] ? String(row[colRE]).toLowerCase() : "";
-                const qeName = colQE >= 0 && row[colQE] ? String(row[colQE]).toLowerCase() : "";
+            for (let i = 1; i < dateValues.length; i++) {
+                const row = dateValues[i];
+                if (!row || row.length === 0) continue;
 
-                // Detect what role the user plays in this specific project
+                const contractId = colID >= 0 && row[colID] ? String(row[colID]).trim() : "";
+                if (!contractId) continue;
+
+                const pdo = pdoLookup[contractId] || {};
+                const fundStr = (pdo.fund || "").toUpperCase();
+
+                // Rule 2: Exclude MAINT projects just like Monitoring.html
+                if (fundStr.includes("MAINT")) continue;
+
+                const peName = (colPE >= 0 && row[colPE] ? String(row[colPE]).trim() : "") || pdo.pe || "Unassigned";
+                const piName = colPI >= 0 && row[colPI] ? String(row[colPI]).trim() : "—";
+                const reName = colRE >= 0 && row[colRE] ? String(row[colRE]).trim() : "—";
+                const qeName = colQE >= 0 && row[colQE] ? String(row[colQE]).trim() : "—";
+
                 let userRole = "";
-                if (peName.includes(userSearch)) userRole = "PE";
-                else if (piName.includes(userSearch)) userRole = "PI";
-                else if (reName.includes(userSearch)) userRole = "RE";
-                else if (qeName.includes(userSearch)) userRole = "QE";
-
-                if (userRole === "") continue; // Skip if they are not assigned to this project
-
-                const cocRaw = colDateCOC >= 0 ? row[colDateCOC] : null;
-                const caRaw = colDateCA >= 0 ? row[colDateCA] : null;
-                const cocDate = parseDateObj(cocRaw);
-                const caDate = parseDateObj(caRaw);
-
-                if (!cocDate) continue;
-
-                const year = colYear >= 0 && row[colYear] ? String(row[colYear]).trim() : "—";
-                const contractId = colID >= 0 && row[colID] ? String(row[colID]).trim() : "Unknown ID";
-                const projectName = colName >= 0 && row[colName] ? String(row[colName]).trim() : "—";
-
-                let status = "";
-                let statusText = "";
-                
-                if (caDate) {
-                    status = "Completed";
-                    const diff = calculateDaysDiff(cocDate, caDate);
-                    statusText = `${diff} Days`;
+                if (appState.isAdmin) {
+                    userRole = "ADMIN";
                 } else {
-                    const lapseDate = new Date(cocDate);
-                    lapseDate.setFullYear(lapseDate.getFullYear() + 1);
-                    lapseDate.setHours(0,0,0,0);
-                    const daysToLapse = calculateDaysDiff(now, lapseDate);
+                    if (peName.toLowerCase().includes(userSearch)) userRole = "PE";
+                    else if (piName.toLowerCase().includes(userSearch)) userRole = "PI";
+                    else if (reName.toLowerCase().includes(userSearch)) userRole = "RE";
+                    else if (qeName.toLowerCase().includes(userSearch)) userRole = "QE";
+                    if (!userRole) continue;
+                }
 
-                    if (daysToLapse < 0) {
-                        status = "Pending";
-                        statusText = `${Math.abs(daysToLapse)} Days Overdue`;
-                    } else if (daysToLapse <= 92) {
-                        status = "InProgress";
-                        statusText = `${daysToLapse} Days left to 1 year`;
-                    } else {
-                        status = "On Track";
-                        statusText = `${daysToLapse} Days left`;
+                seenInDate.add(contractId);
+
+                const cocDate = parseDateObj(colDateCOC >= 0 ? row[colDateCOC] : null);
+                const caDate = parseDateObj(colDateCA >= 0 ? row[colDateCA] : null);
+                const completionDate = parseDateObj(colCompletion >= 0 ? row[colCompletion] : null);
+
+                const punchRaw = colPunchlist >= 0 && row[colPunchlist] ? String(row[colPunchlist]).trim() : "";
+                let punchlist = "—";
+                if (/^yes/i.test(punchRaw)) punchlist = "Yes";
+                else if (/^no/i.test(punchRaw)) punchlist = "No";
+
+                const year = (colYear >= 0 && row[colYear] ? String(row[colYear]).trim() : "") || pdo.year || "—";
+                const projectName = (colName >= 0 && row[colName] ? String(row[colName]).trim() : "") || pdo.projectName || "—";
+                const pdoStatus = pdo.status || "—";
+
+                // Ensure summary buckets exist for this year
+                if (year && year !== "—") {
+                    if (!appState.cocSummaryByYear[year]) appState.cocSummaryByYear[year] = { total: 0, completed: 0, withCoc: 0, woCoc: 0 };
+                    if (!appState.cfaSummaryByYear[year]) appState.cfaSummaryByYear[year] = { total: 0, coc: 0, withCfa: 0, woCfa: 0 };
+
+                    appState.cocSummaryByYear[year].total++;
+                    appState.cfaSummaryByYear[year].total++;
+
+                    if (pdoStatus.toUpperCase().includes("COMPLETED")) {
+                        appState.cocSummaryByYear[year].completed++;
+                        if (cocDate) appState.cocSummaryByYear[year].withCoc++;
+                        else appState.cocSummaryByYear[year].woCoc++;
+                    }
+                    if (cocDate) {
+                        appState.cfaSummaryByYear[year].coc++;
+                        if (caDate) appState.cfaSummaryByYear[year].withCfa++;
+                        else appState.cfaSummaryByYear[year].woCfa++;
                     }
                 }
 
-                let daysCAMinusCOC = "—";
-                if (caDate && cocDate) {
-                    daysCAMinusCOC = calculateDaysDiff(cocDate, caDate) + " Days";
-                } else if (!caDate) {
-                    daysCAMinusCOC = "Pending CA";
+                // Shared project record object
+                const baseRecord = {
+                    contractId,
+                    projectName,
+                    contractor: pdo.contractor || "Unknown Contractor",
+                    location: pdo.location || "—",
+                    contractAmount: voLookup[contractId] || 0,
+                    fund: pdo.fund || "GAA",
+                    ntp: pdo.ntp || "—",
+                    expiry: pdo.expiry || "—",
+                    pdoStatus,
+                    year,
+                    pe: peName,
+                    pi: piName,
+                    re: reName,
+                    qe: qeName,
+                    userRole,
+                    cocDate,
+                    caDate,
+                    completionDate,
+                    punchlist
+                };
+
+                appState.projectsById[contractId] = baseRecord;
+
+                // Pipeline A: CFA Tracking (Projects that have COC date)
+                if (cocDate) {
+                    let status = "";
+                    let statusText = "";
+                    let sortDays = 999999;
+
+                    if (caDate) {
+                        status = "Completed";
+                        const diff = calculateDaysDiff(cocDate, caDate);
+                        statusText = `${diff} Days to CA`;
+                        sortDays = 100000 - caDate.getTime() / 86400000;
+                    } else {
+                        const lapseDate = new Date(cocDate);
+                        lapseDate.setFullYear(lapseDate.getFullYear() + 1);
+                        lapseDate.setHours(0, 0, 0, 0);
+                        const daysToLapse = calculateDaysDiff(now, lapseDate);
+                        sortDays = daysToLapse;
+
+                        if (daysToLapse < 0) {
+                            status = "Pending";
+                            statusText = `${Math.abs(daysToLapse)} Days Overdue`;
+                        } else if (daysToLapse <= 92) {
+                            status = "InProgress";
+                            statusText = `${daysToLapse} Days left to 1 yr`;
+                        } else {
+                            status = "On Track";
+                            statusText = `${daysToLapse} Days left`;
+                        }
+                    }
+
+                    appState.cfaProjects.push({
+                        ...baseRecord,
+                        status,
+                        statusText,
+                        sortDays,
+                        daysCAMinusCOC: caDate ? `${calculateDaysDiff(cocDate, caDate)} Days` : "Pending CA"
+                    });
                 }
 
-                // Push the userRole to the list as well!
-                appState.allProjects.push({ contractId, projectName, cocDate, caDate, year, status, statusText, daysCAMinusCOC, userRole });
+                // Pipeline B: COC Waiting (Completed in PDO & missing COC)
+                if (pdoStatus.toUpperCase().includes("COMPLETED") && !cocDate) {
+                    let daysLapsed = null;
+                    if (completionDate) {
+                        daysLapsed = calculateDaysDiff(completionDate, now);
+                    }
+                    appState.cocWaitingProjects.push({
+                        ...baseRecord,
+                        daysLapsed
+                    });
+                }
             }
-
-            document.getElementById('loading-screen').classList.add('hidden');
-            document.getElementById('main-app').classList.remove('hidden');
-
-            initUI();
         }
 
-        function initUI() {
-            document.getElementById('user-name').innerText = appState.currentUser;
-            
-            const imgElement = document.getElementById('user-image');
-            imgElement.src = appState.userImage || `https://ui-avatars.com/api/?name=${encodeURIComponent(appState.currentUser)}&background=0D8ABC&color=fff`;
-            
-            imgElement.onerror = function() {
-                this.onerror = null; 
-                this.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(appState.currentUser)}&background=0D8ABC&color=fff`;
-            };
+        // ====================================================================
+        // UI INITIALIZATION & NAVIGATION
+        // ====================================================================
+        function initDashboardUI() {
+            const displayName = appState.isAdmin ? "Admin (All Engineers)" : appState.currentUser;
+            const roleLabel = appState.isAdmin ? "Administrator" : "Field Engineer";
+            const avatarUrl = appState.userImage || `https://ui-avatars.com/api/?name=${encodeURIComponent(displayName)}&background=2563eb&color=fff&bold=true`;
 
+            document.getElementById('sidebar-user-name').innerText = displayName;
+            document.getElementById('mobile-user-name').innerText = displayName;
+            document.getElementById('sidebar-user-role-badge').innerText = roleLabel;
+
+            ['sidebar-user-image', 'mobile-user-image'].forEach(id => {
+                const img = document.getElementById(id);
+                img.src = avatarUrl;
+                img.onerror = function() {
+                    this.onerror = null;
+                    this.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(displayName)}&background=2563eb&color=fff&bold=true`;
+                };
+            });
+
+            // Build Year Filter Chips across both CFA & COC datasets
             const yearsSet = new Set();
-            appState.allProjects.forEach(p => { if (p.year && p.year !== '—') yearsSet.add(p.year); });
-            const yearsArr = Array.from(yearsSet).sort((a,b) => b - a);
-            
-            let yearHtml = `<div class="year-chip active" onclick="setYear('All Years', this)">All Years</div>`;
-            yearsArr.forEach(y => { yearHtml += `<div class="year-chip" onclick="setYear('${y}', this)">${y}</div>`; });
+            appState.cfaProjects.forEach(p => { if (p.year && p.year !== "—") yearsSet.add(p.year); });
+            appState.cocWaitingProjects.forEach(p => { if (p.year && p.year !== "—") yearsSet.add(p.year); });
+            const yearsArr = Array.from(yearsSet).sort((a, b) => b - a);
+
+            let yearHtml = `<button class="year-chip px-4 py-2 rounded-full text-xs font-extrabold whitespace-nowrap transition-all border" data-year="All Years" onclick="setYear('All Years')">All Years</button>`;
+            yearsArr.forEach(y => {
+                yearHtml += `<button class="year-chip px-4 py-2 rounded-full text-xs font-extrabold whitespace-nowrap transition-all border" data-year="${y}" onclick="setYear('${y}')">CY ${y}</button>`;
+            });
             document.getElementById('year-filter-container').innerHTML = yearHtml;
 
-            renderDashboard();
+            syncYearChipsUI();
+            switchTab(appState.activeTab || 'dashboard');
         }
 
-        function setYear(year, element) {
-            document.querySelectorAll('.year-chip').forEach(el => el.classList.remove('active'));
-            element.classList.add('active');
-            appState.selectedYear = year;
-            renderDashboard();
-        }
-
-        function setTaskFilter(filter) {
-            document.querySelectorAll('.task-filter-btn').forEach(btn => {
-                btn.classList.remove('active');
-                if (btn.innerText.toLowerCase() === filter.toLowerCase() || (filter === 'ALL' && btn.innerText === 'All')) {
-                    btn.classList.add('active');
-                }
+        function syncYearChipsUI() {
+            document.querySelectorAll('.year-chip').forEach(el => {
+                const isSelected = el.getAttribute('data-year') === appState.selectedYear;
+                el.className = isSelected
+                    ? "year-chip px-4 py-2 rounded-full text-xs font-extrabold whitespace-nowrap transition-all border bg-blue-600 text-white border-blue-600 shadow-sm"
+                    : "year-chip px-4 py-2 rounded-full text-xs font-extrabold whitespace-nowrap transition-all border bg-white text-slate-600 border-slate-200 hover:border-blue-300";
             });
-            appState.currentTaskFilter = filter;
-            renderTasks();
+        }
+
+        function setYear(year) {
+            appState.selectedYear = year;
+            syncYearChipsUI();
+            renderActiveTab();
         }
 
         function switchTab(tab) {
-            document.getElementById('tab-home').classList.add('hidden');
-            document.getElementById('tab-tasks').classList.add('hidden');
-            document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+            appState.activeTab = tab;
 
-            if (tab === 'home') {
-                document.getElementById('tab-home').classList.remove('hidden');
-                document.getElementById('nav-home').classList.add('active');
-                renderDashboard();
-            } else if (tab === 'tasks') {
-                document.getElementById('tab-tasks').classList.remove('hidden');
-                document.getElementById('nav-tasks').classList.add('active');
-                renderTasks();
-            }
-        }
+            // Hide all sections
+            ['dashboard', 'cfa', 'coc', 'summary'].forEach(t => {
+                document.getElementById(`tab-${t}`).classList.add('hidden');
+            });
+            document.getElementById(`tab-${tab}`).classList.remove('hidden');
 
-        function getFilteredData() {
-            if (appState.selectedYear === 'All Years') return appState.allProjects;
-            return appState.allProjects.filter(p => p.year === appState.selectedYear);
-        }
+            // Year bar visibility (Summary shows all years matrix, so hide year filter on summary)
+            const yearBar = document.getElementById('global-year-bar');
+            if (tab === 'summary') yearBar.classList.add('hidden');
+            else yearBar.classList.remove('hidden');
 
-        function renderDashboard() {
-            const data = getFilteredData();
-            const totalProject = data.length; 
-            const withCA = data.filter(p => p.caDate !== null).length;
-            const withoutCA = totalProject - withCA;
-            const percentage = totalProject > 0 ? Math.round((withCA / totalProject) * 100) : 0;
-
-            document.getElementById('metric-total').innerHTML = `
-                <span class="flex items-baseline gap-1">${totalProject} <span class="text-[13px] font-bold text-slate-500">Projects</span></span> 
-                <i class="fa-solid fa-folder-open text-blue-400 text-lg ml-1"></i>`;
-                
-            document.getElementById('metric-with-ca').innerHTML = `
-                <span class="flex items-baseline gap-1">${withCA} <span class="text-[13px] font-bold text-slate-500">Projects</span></span> 
-                <i class="fa-solid fa-file-circle-check text-emerald-400 text-lg ml-1"></i>`;
-                
-            document.getElementById('metric-percentage').innerHTML = `
-                <span class="flex items-baseline gap-1">${percentage}% <span class="text-[13px] font-bold text-slate-500">Completed</span></span> 
-                <i class="fa-solid fa-chart-pie text-indigo-400 text-lg ml-1"></i>`;
-                
-            document.getElementById('metric-without-ca').innerHTML = `
-                <span class="flex items-baseline gap-1">${withoutCA} <span class="text-[13px] font-bold text-slate-500">Projects</span></span> 
-                <i class="fa-solid fa-file-circle-xmark text-red-400 text-lg ml-1"></i>`;
-
-            const recentData = [...data].sort((a, b) => {
-                const timeA = a.caDate ? a.caDate.getTime() : 0;
-                const timeB = b.caDate ? b.caDate.getTime() : 0;
-                return timeB - timeA;
+            // Desktop Sidebar Active Styles
+            document.querySelectorAll('.desktop-nav-btn').forEach(btn => {
+                const active = btn.getAttribute('data-nav') === tab;
+                btn.className = active
+                    ? "desktop-nav-btn flex items-center gap-3 px-4 py-3 rounded-xl font-extrabold text-sm transition-all text-left bg-blue-600 text-white shadow-md shadow-blue-600/20"
+                    : "desktop-nav-btn flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-sm transition-all text-left text-slate-600 hover:bg-slate-100";
             });
 
-            const recentContainer = document.getElementById('recent-activity-list');
-            let html = '';
+            // Mobile Bottom Nav Active Styles
+            document.querySelectorAll('.mobile-nav-btn').forEach(btn => {
+                const active = btn.getAttribute('data-nav') === tab;
+                btn.className = active
+                    ? "mobile-nav-btn relative flex flex-col items-center gap-1 text-[11px] font-extrabold px-3 py-1 rounded-xl transition-colors text-blue-600"
+                    : "mobile-nav-btn relative flex flex-col items-center gap-1 text-[11px] font-bold px-3 py-1 rounded-xl transition-colors text-slate-400";
+            });
 
+            // Desktop Page Title
+            const titles = {
+                dashboard: ["Dashboard Overview", "Real-time CFA & COC monitoring (MAINT excluded)"],
+                cfa: ["CFA Tracking", "Projects with COC monitored for 1-year Final Acceptance"],
+                coc: ["COC Waiting List", "Completed projects still awaiting Certificate of Completion"],
+                summary: ["Summary & Team", "Year-by-year acceptance matrix and engineer breakdown"]
+            };
+            document.getElementById('desktop-page-title').innerText = titles[tab][0];
+            document.getElementById('desktop-page-subtitle').innerText = titles[tab][1];
+
+            // Scroll content back to top
+            document.getElementById('main-scroll').scrollTop = 0;
+
+            renderActiveTab();
+        }
+
+        function goToCfaFilter(statusFilter) {
+            appState.cfaFilterStatus = statusFilter;
+            appState.cfaPunchlistOnly = false;
+            switchTab('cfa');
+        }
+
+        function getFilteredCfa() {
+            if (appState.selectedYear === "All Years") return appState.cfaProjects;
+            return appState.cfaProjects.filter(p => p.year === appState.selectedYear);
+        }
+
+        function getFilteredCoc() {
+            if (appState.selectedYear === "All Years") return appState.cocWaitingProjects;
+            return appState.cocWaitingProjects.filter(p => p.year === appState.selectedYear);
+        }
+
+        function updateNavBadges() {
+            const cfaUrgent = appState.cfaProjects.filter(p => p.status === "Pending" || p.status === "InProgress").length;
+            const cocCount = appState.cocWaitingProjects.length;
+
+            const badgeCfa = document.getElementById('badge-cfa-urgent');
+            const mobCfa = document.getElementById('mobile-badge-cfa');
+            if (cfaUrgent > 0) {
+                badgeCfa.innerText = cfaUrgent;
+                badgeCfa.classList.remove('hidden');
+                mobCfa.classList.remove('hidden');
+            } else {
+                badgeCfa.classList.add('hidden');
+                mobCfa.classList.add('hidden');
+            }
+
+            const badgeCoc = document.getElementById('badge-coc-count');
+            const mobCoc = document.getElementById('mobile-badge-coc');
+            if (cocCount > 0) {
+                badgeCoc.innerText = cocCount;
+                badgeCoc.classList.remove('hidden');
+                mobCoc.classList.remove('hidden');
+            } else {
+                badgeCoc.classList.add('hidden');
+                mobCoc.classList.add('hidden');
+            }
+        }
+
+        function renderActiveTab() {
+            updateNavBadges();
+            if (appState.activeTab === 'dashboard') renderDashboard();
+            else if (appState.activeTab === 'cfa') renderCfaTasks();
+            else if (appState.activeTab === 'coc') renderCocTasks();
+            else if (appState.activeTab === 'summary') renderSummary();
+        }
+
+        // ====================================================================
+        // RENDER: TAB 1 - DASHBOARD
+        // ====================================================================
+        function renderDashboard() {
+            const cfaData = getFilteredCfa();
+            const cocData = getFilteredCoc();
+
+            const totalCfa = cfaData.length;
+            const withCa = cfaData.filter(p => p.caDate !== null).length;
+            const withoutCa = totalCfa - withCa;
+            const pct = totalCfa > 0 ? Math.round((withCa / totalCfa) * 100) : 0;
+
+            const pendingCount = cfaData.filter(p => p.status === "Pending").length;
+            const inProgressCount = cfaData.filter(p => p.status === "InProgress").length;
+            const onTrackCount = cfaData.filter(p => p.status === "On Track").length;
+            const punchlistYesCount = cfaData.filter(p => p.punchlist === "Yes" && !p.caDate).length;
+
+            document.getElementById('kpi-total-cfa').innerText = totalCfa;
+            document.getElementById('kpi-total-sub').innerText = `${appState.selectedYear === "All Years" ? "All Years" : "CY " + appState.selectedYear} scope`;
+            document.getElementById('kpi-with-ca').innerText = withCa;
+            document.getElementById('kpi-pct-text').innerText = `${pct}% Completed`;
+            document.getElementById('kpi-ring-label').innerText = `${pct}%`;
+            document.getElementById('kpi-ring-path').setAttribute('stroke-dasharray', `${pct}, 100`);
+
+            document.getElementById('kpi-without-ca').innerText = withoutCa;
+            document.getElementById('kpi-urgent-sub').innerText = `${pendingCount} overdue • ${inProgressCount} due soon`;
+            document.getElementById('kpi-waiting-coc').innerText = cocData.length;
+
+            document.getElementById('quick-overdue-count').innerText = `${pendingCount} Projects`;
+            document.getElementById('quick-soon-count').innerText = `${inProgressCount} Projects`;
+
+            // Urgent Alerts Strip
+            const alertsEl = document.getElementById('urgent-alerts-container');
+            if (pendingCount > 0 || punchlistYesCount > 0) {
+                alertsEl.innerHTML = `
+                    <div class="bg-gradient-to-r from-rose-600 to-orange-500 rounded-2xl p-4 text-white shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="flex items-start sm:items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center shrink-0 text-lg">
+                                <i class="fa-solid fa-bell"></i>
+                            </div>
+                            <div>
+                                <h4 class="font-black text-sm">Attention Required</h4>
+                                <p class="text-xs text-white/90 font-medium mt-0.5">
+                                    ${pendingCount > 0 ? `<strong>${pendingCount}</strong> project(s) overdue for CA` : ''}
+                                    ${pendingCount > 0 && punchlistYesCount > 0 ? ' • ' : ''}
+                                    ${punchlistYesCount > 0 ? `<strong>${punchlistYesCount}</strong> active punchlist warning(s)` : ''}
+                                </p>
+                            </div>
+                        </div>
+                        <button onclick="goToCfaFilter('Pending')" class="bg-white text-rose-600 font-extrabold text-xs px-4 py-2 rounded-xl shadow-sm hover:bg-rose-50 transition-colors shrink-0 self-start sm:self-auto">
+                            Review Urgent
+                        </button>
+                    </div>
+                `;
+            } else {
+                alertsEl.innerHTML = '';
+            }
+
+            // Status Breakdown Bars
+            const bars = [
+                { label: "Completed (With CA)", count: withCa, color: "bg-emerald-500", text: "text-emerald-700" },
+                { label: "On Track (> 3 Mos)", count: onTrackCount, color: "bg-slate-400", text: "text-slate-700" },
+                { label: "InProgress (≤ 3 Mos)", count: inProgressCount, color: "bg-blue-600", text: "text-blue-700" },
+                { label: "Pending (Overdue)", count: pendingCount, color: "bg-rose-500", text: "text-rose-700" }
+            ];
+
+            document.getElementById('dashboard-status-bars').innerHTML = bars.map(b => {
+                const w = totalCfa > 0 ? Math.round((b.count / totalCfa) * 100) : 0;
+                return `
+                    <div>
+                        <div class="flex justify-between text-xs font-bold mb-1">
+                            <span class="text-slate-600">${b.label}</span>
+                            <span class="${b.text}">${b.count} (${w}%)</span>
+                        </div>
+                        <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                            <div class="${b.color} h-full rounded-full transition-all duration-500" style="width: ${w}%"></div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            // Recent Activity (Prioritize latest CA dates, then most urgent pending)
+            const recentData = [...cfaData].sort((a, b) => {
+                const timeA = a.caDate ? a.caDate.getTime() : 0;
+                const timeB = b.caDate ? b.caDate.getTime() : 0;
+                if (timeB !== timeA) return timeB - timeA;
+                return a.sortDays - b.sortDays;
+            }).slice(0, 8);
+
+            const recentEl = document.getElementById('recent-activity-list');
             if (recentData.length === 0) {
-                html = `<p class="text-slate-400 text-sm text-center py-4">No data available.</p>`;
+                recentEl.innerHTML = `<p class="text-slate-400 text-sm text-center py-8 font-medium">No CFA records for this selection.</p>`;
             } else {
-                recentData.forEach(p => {
-                    const iconColor = p.caDate ? 'text-emerald-500 bg-emerald-100' : 'text-blue-500 bg-blue-100';
-                    html += `
-                        <div class="glass-card p-4 flex items-center justify-between gap-3">
-                            <div class="flex items-center gap-3 w-full">
-                                <div class="w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${iconColor}">
-                                    <i class="fa-regular ${p.caDate ? 'fa-file-lines' : 'fa-clock'} text-xl"></i>
+                recentEl.innerHTML = recentData.map(p => {
+                    const isDone = !!p.caDate;
+                    const iconBox = isDone
+                        ? 'bg-emerald-50 text-emerald-600'
+                        : (p.status === 'Pending' ? 'bg-rose-50 text-rose-600' : 'bg-blue-50 text-blue-600');
+                    const icon = isDone ? 'fa-file-circle-check' : 'fa-clock';
+                    return `
+                        <div onclick="openProjectModal('${escapeHtml(p.contractId)}')" class="p-3 rounded-xl border border-slate-100 hover:border-blue-200 hover:bg-slate-50/70 transition-all cursor-pointer flex items-center justify-between gap-3">
+                            <div class="flex items-center gap-3 min-w-0">
+                                <div class="w-10 h-10 rounded-xl ${iconBox} flex items-center justify-center shrink-0 text-base">
+                                    <i class="fa-solid ${icon}"></i>
                                 </div>
-                                <div class="flex-grow">
-                                    <div class="flex justify-between items-start mb-1">
-                                        <h4 class="font-bold text-slate-800 text-sm leading-tight line-clamp-1 pr-2">${p.contractId}</h4>
-                                        <span class="text-xs font-black ${p.caDate ? 'text-slate-700' : 'text-orange-500'} whitespace-nowrap">
-                                            ${p.caDate ? formatDateDisplay(p.caDate) : 'No CA'}
-                                        </span>
+                                <div class="min-w-0">
+                                    <div class="flex items-center gap-1.5">
+                                        <h4 class="font-extrabold text-slate-800 text-sm truncate">${escapeHtml(p.contractId)}</h4>
+                                        ${p.punchlist === 'Yes' ? `<span class="text-[9px] font-black px-1.5 py-0.5 rounded bg-rose-100 text-rose-700">Punchlist</span>` : ''}
                                     </div>
-                                    <div class="flex justify-between items-end text-xs text-slate-500">
-                                        <span>COC: ${formatDateDisplay(p.cocDate)}</span>
-                                        <span class="font-medium">${p.daysCAMinusCOC}</span>
-                                    </div>
+                                    <p class="text-xs text-slate-500 truncate">${escapeHtml(p.contractor)} &bull; COC: ${formatDateDisplay(p.cocDate)}</p>
                                 </div>
+                            </div>
+                            <div class="text-right shrink-0">
+                                <span class="text-xs font-black ${isDone ? 'text-emerald-600' : (p.status === 'Pending' ? 'text-rose-600' : 'text-blue-600')}">
+                                    ${isDone ? formatDateDisplay(p.caDate) : 'No CA'}
+                                </span>
+                                <p class="text-[11px] font-semibold text-slate-400">${escapeHtml(p.statusText)}</p>
                             </div>
                         </div>
                     `;
-                });
+                }).join('');
             }
-            recentContainer.innerHTML = html;
-            if (!document.getElementById('tab-tasks').classList.contains('hidden')) renderTasks();
         }
 
-function renderTasks() {
-            let data = getFilteredData();
-            if (appState.currentTaskFilter !== 'ALL') data = data.filter(p => p.status.toLowerCase() === appState.currentTaskFilter.toLowerCase());
+        // ====================================================================
+        // RENDER: TAB 2 - CFA TRACKING
+        // ====================================================================
+        function setTaskFilter(filter) {
+            appState.cfaFilterStatus = filter;
+            renderCfaTasks();
+        }
 
-            const taskContainer = document.getElementById('task-list');
-            let html = '';
+        function togglePunchlistFilter() {
+            appState.cfaPunchlistOnly = !appState.cfaPunchlistOnly;
+            renderCfaTasks();
+        }
 
+        function handleCfaSearch(val) {
+            appState.cfaSearchQuery = val;
+            renderCfaTasks();
+        }
+
+        function handleCfaSort(val) {
+            appState.cfaSortBy = val;
+            renderCfaTasks();
+        }
+
+        function renderRoleBadge(role) {
+            if (!role || role === "ADMIN") return "";
+            const colors = {
+                PE: "bg-blue-600 text-white",
+                PI: "bg-purple-600 text-white",
+                RE: "bg-orange-600 text-white",
+                QE: "bg-rose-600 text-white"
+            };
+            return `<span class="px-1.5 py-0.5 text-[10px] font-black rounded-md ${colors[role] || 'bg-slate-600 text-white'}">${role}</span>`;
+        }
+
+        function renderCfaTasks() {
+            // Sync filter buttons UI
+            document.querySelectorAll('.cfa-filter-btn').forEach(btn => {
+                const active = btn.getAttribute('data-cfa-filter') === appState.cfaFilterStatus;
+                btn.className = active
+                    ? "cfa-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap transition-all bg-blue-600 text-white shadow-sm"
+                    : "cfa-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all bg-slate-100 text-slate-600 hover:bg-slate-200";
+            });
+
+            const pBtn = document.getElementById('btn-punchlist-filter');
+            pBtn.className = appState.cfaPunchlistOnly
+                ? "px-3.5 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap transition-all border border-rose-600 bg-rose-600 text-white shadow-sm"
+                : "px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100";
+
+            let data = [...getFilteredCfa()];
+
+            if (appState.cfaFilterStatus !== "ALL") {
+                data = data.filter(p => p.status.toLowerCase() === appState.cfaFilterStatus.toLowerCase());
+            }
+            if (appState.cfaPunchlistOnly) {
+                data = data.filter(p => p.punchlist === "Yes");
+            }
+            if (appState.cfaSearchQuery.trim()) {
+                const q = appState.cfaSearchQuery.toLowerCase().trim();
+                data = data.filter(p =>
+                    p.contractId.toLowerCase().includes(q) ||
+                    p.projectName.toLowerCase().includes(q) ||
+                    p.contractor.toLowerCase().includes(q) ||
+                    p.location.toLowerCase().includes(q) ||
+                    p.pe.toLowerCase().includes(q)
+                );
+            }
+
+            // Sort
+            data.sort((a, b) => {
+                if (appState.cfaSortBy === "urgency") return a.sortDays - b.sortDays;
+                if (appState.cfaSortBy === "coc-desc") return (b.cocDate ? b.cocDate.getTime() : 0) - (a.cocDate ? a.cocDate.getTime() : 0);
+                if (appState.cfaSortBy === "ca-desc") return (b.caDate ? b.caDate.getTime() : 0) - (a.caDate ? a.caDate.getTime() : 0);
+                return a.contractId.localeCompare(b.contractId);
+            });
+
+            document.getElementById('cfa-results-count').innerText = `${data.length} Project${data.length === 1 ? '' : 's'} Found`;
+
+            const listEl = document.getElementById('cfa-task-list');
             if (data.length === 0) {
-                html = `<div class="text-center py-10 text-slate-400"><i class="fa-solid fa-clipboard-list text-4xl mb-3"></i><p>No tasks found.</p></div>`;
-            } else {
-                data.forEach(p => {
-                    let badgeClass = "", borderClass = "", cocColorClass = "", dateOfCALine = "", rightText = "";
-                    let cocFormatted = p.cocDate ? formatDateDisplay(p.cocDate) : 'No COC';
-
-                    if (p.status === "Completed") { 
-                        badgeClass = "bg-emerald-500 text-white"; 
-                        borderClass = "border-completed"; 
-                        cocColorClass = "text-emerald-600";
-                        rightText = p.statusText;
-                        
-                        // New beautiful styling for Date of CA
-                        dateOfCALine = `
-                            <div class="flex justify-start items-center text-xs mb-1">
-                                <div class="text-indigo-600 font-bold flex items-center gap-1.5 whitespace-nowrap">
-                                    <i class="fa-solid fa-file-signature text-sm"></i> Date of CA: ${formatDateDisplay(p.caDate)}
-                                </div>
-                            </div>
-                        `;
-                    } else if (p.status === "InProgress") { 
-                        badgeClass = "bg-blue-600 text-white"; 
-                        borderClass = "border-inprogress"; 
-                        cocColorClass = "text-blue-600";
-                        rightText = p.statusText; 
-                    } else if (p.status === "Pending") { 
-                        badgeClass = "bg-amber-500 text-white"; 
-                        borderClass = "border-pending"; 
-                        cocColorClass = "text-amber-600"; 
-                        rightText = p.statusText; 
-                    } else if (p.status === "On Track") {
-                        badgeClass = "bg-slate-500 text-white"; 
-                        borderClass = "border-ontrack"; 
-                        cocColorClass = "text-slate-600"; 
-                        rightText = p.statusText; 
-                    }
-
-                    // Dynamically colored 3D Role Box next to Contract ID
-                    let roleColorFrom = "from-sky-400", roleColorTo = "to-blue-600", roleShadow = "rgba(30,64,175,1)", roleBorder = "border-blue-500";
-                    if (p.userRole === "PI") { roleColorFrom = "from-purple-400"; roleColorTo = "to-purple-600"; roleShadow = "rgba(88,28,135,1)"; roleBorder = "border-purple-500"; }
-                    if (p.userRole === "RE") { roleColorFrom = "from-amber-400"; roleColorTo = "to-orange-600"; roleShadow = "rgba(154,52,18,1)"; roleBorder = "border-orange-500"; }
-                    if (p.userRole === "QE") { roleColorFrom = "from-rose-400"; roleColorTo = "to-red-600"; roleShadow = "rgba(153,27,27,1)"; roleBorder = "border-red-500"; }
-                    
-                    let roleBadge = p.userRole ? `<span class="ml-2 px-2 py-0.5 text-[10px] font-black text-white bg-gradient-to-b ${roleColorFrom} ${roleColorTo} rounded shadow-[0_2px_0_${roleShadow}] border ${roleBorder} align-middle inline-block transform -translate-y-[2px] tracking-widest">${p.userRole}</span>` : "";
-
-                    html += `
-                        <div class="glass-card p-4 flex flex-col gap-1 ${borderClass}">
-                            <div class="flex justify-between items-start mb-2">
-                                <h4 class="font-bold text-slate-800 text-md pr-3 flex items-center">
-                                    ${p.contractId} ${roleBadge}
-                                </h4>
-                                <span class="text-xs font-semibold px-3 py-1 rounded-full shadow-sm whitespace-nowrap ${badgeClass}">${p.status}</span>
-                            </div>
-                            
-                            <div class="flex justify-between items-center text-xs mb-1">
-                                <div class="${cocColorClass} font-bold flex items-center gap-1.5 whitespace-nowrap">
-                                    <i class="fa-regular fa-calendar-check text-sm"></i> Date of COC: ${cocFormatted}
-                                </div>
-                                <span class="italic text-slate-500 font-medium whitespace-nowrap pl-2">${rightText}</span>
-                            </div>
-                            
-                            ${dateOfCALine}
-
-                            <p class="text-xs text-slate-600 font-medium mt-1 leading-relaxed line-clamp-2">
-                                ${p.projectName}
-                            </p>
-                        </div>
-                    `;
-                });
+                listEl.innerHTML = `
+                    <div class="col-span-full bg-white rounded-2xl border border-slate-200/80 p-12 text-center text-slate-400">
+                        <i class="fa-solid fa-clipboard-list text-4xl mb-3 block opacity-40"></i>
+                        <p class="font-bold text-sm">No CFA projects match your filters.</p>
+                    </div>`;
+                return;
             }
-            taskContainer.innerHTML = html;
+
+            listEl.innerHTML = data.map(p => {
+                let badgeClass = "", borderClass = "", textAccent = "";
+                if (p.status === "Completed") {
+                    badgeClass = "bg-emerald-100 text-emerald-700";
+                    borderClass = "border-status-completed";
+                    textAccent = "text-emerald-600";
+                } else if (p.status === "InProgress") {
+                    badgeClass = "bg-blue-100 text-blue-700";
+                    borderClass = "border-status-inprogress";
+                    textAccent = "text-blue-600";
+                } else if (p.status === "Pending") {
+                    badgeClass = "bg-rose-100 text-rose-700";
+                    borderClass = "border-status-pending";
+                    textAccent = "text-rose-600";
+                } else {
+                    badgeClass = "bg-slate-100 text-slate-700";
+                    borderClass = "border-status-ontrack";
+                    textAccent = "text-slate-600";
+                }
+
+                // 1-year progress bar for pending CAs
+                let progressHtml = "";
+                if (!p.caDate && p.cocDate) {
+                    const totalSpan = 365;
+                    const remaining = Math.max(0, Math.min(365, p.sortDays));
+                    const elapsedPct = Math.round(((totalSpan - remaining) / totalSpan) * 100);
+                    const barColor = p.status === "Pending" ? "bg-rose-500" : (p.status === "InProgress" ? "bg-blue-600" : "bg-slate-400");
+                    progressHtml = `
+                        <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden mt-2">
+                            <div class="${barColor} h-full rounded-full" style="width: ${p.status === 'Pending' ? 100 : elapsedPct}%"></div>
+                        </div>`;
+                }
+
+                return `
+                    <div onclick="openProjectModal('${escapeHtml(p.contractId)}')" class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm hover:shadow-md hover:border-blue-300 transition-all cursor-pointer flex flex-col justify-between ${borderClass}">
+                        <div>
+                            <div class="flex items-start justify-between gap-2 mb-2">
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    <h4 class="font-black text-slate-900 text-base tracking-tight">${escapeHtml(p.contractId)}</h4>
+                                    ${renderRoleBadge(p.userRole)}
+                                    <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">${escapeHtml(p.fund)}</span>
+                                </div>
+                                <span class="text-[11px] font-extrabold px-2.5 py-1 rounded-full whitespace-nowrap ${badgeClass}">${p.status}</span>
+                            </div>
+
+                            <p class="text-xs text-slate-600 font-medium line-clamp-2 leading-relaxed mb-3">${escapeHtml(p.projectName)}</p>
+                        </div>
+
+                        <div class="pt-2.5 border-t border-slate-100 space-y-1.5">
+                            <div class="flex items-center justify-between text-xs">
+                                <span class="font-bold text-slate-500"><i class="fa-regular fa-calendar-check mr-1 text-blue-500"></i>COC: ${formatDateDisplay(p.cocDate)}</span>
+                                <span class="font-extrabold ${textAccent}">${escapeHtml(p.statusText)}</span>
+                            </div>
+
+                            ${p.caDate ? `
+                                <div class="flex items-center justify-between text-xs">
+                                    <span class="font-bold text-emerald-700"><i class="fa-solid fa-file-signature mr-1"></i>CA: ${formatDateDisplay(p.caDate)}</span>
+                                    <span class="text-[11px] font-semibold text-slate-400">Issued</span>
+                                </div>
+                            ` : progressHtml}
+
+                            <div class="flex items-center justify-between gap-2 pt-1 text-[11px] text-slate-400 font-semibold">
+                                <span class="truncate"><i class="fa-solid fa-helmet-safety mr-1"></i>${escapeHtml(p.pe)}</span>
+                                ${p.punchlist === 'Yes' ? `<span class="shrink-0 text-[10px] font-black px-2 py-0.5 rounded-full bg-rose-100 text-rose-700"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Punchlist</span>` : ''}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
         }
 
+        // ====================================================================
+        // RENDER: TAB 3 - COC WAITING
+        // ====================================================================
+        function handleCocSearch(val) {
+            appState.cocSearchQuery = val;
+            renderCocTasks();
+        }
+
+        function handleCocSort(val) {
+            appState.cocSortBy = val;
+            renderCocTasks();
+        }
+
+        function renderCocTasks() {
+            let data = [...getFilteredCoc()];
+
+            // Compute mini summary for the current year filter
+            let sumCompleted = 0, sumWithCoc = 0, sumWoCoc = 0;
+            const years = appState.selectedYear === "All Years"
+                ? Object.keys(appState.cocSummaryByYear)
+                : [appState.selectedYear];
+
+            years.forEach(y => {
+                const s = appState.cocSummaryByYear[y];
+                if (s) {
+                    sumCompleted += s.completed;
+                    sumWithCoc += s.withCoc;
+                    sumWoCoc += s.woCoc;
+                }
+            });
+
+            document.getElementById('coc-summary-strip').innerHTML = `
+                <div class="bg-slate-50 rounded-xl p-2.5 text-center border border-slate-100">
+                    <p class="text-[10px] font-bold uppercase text-slate-400">Completed</p>
+                    <p class="text-base font-black text-slate-800">${sumCompleted}</p>
+                </div>
+                <div class="bg-emerald-50 rounded-xl p-2.5 text-center border border-emerald-100">
+                    <p class="text-[10px] font-bold uppercase text-emerald-600">With COC</p>
+                    <p class="text-base font-black text-emerald-700">${sumWithCoc}</p>
+                </div>
+                <div class="bg-amber-50 rounded-xl p-2.5 text-center border border-amber-100">
+                    <p class="text-[10px] font-bold uppercase text-amber-600">w/o COC</p>
+                    <p class="text-base font-black text-amber-700">${sumWoCoc}</p>
+                </div>
+            `;
+
+            if (appState.cocSearchQuery.trim()) {
+                const q = appState.cocSearchQuery.toLowerCase().trim();
+                data = data.filter(p =>
+                    p.contractId.toLowerCase().includes(q) ||
+                    p.projectName.toLowerCase().includes(q) ||
+                    p.contractor.toLowerCase().includes(q) ||
+                    p.pe.toLowerCase().includes(q)
+                );
+            }
+
+            data.sort((a, b) => {
+                if (appState.cocSortBy === "lapsed-desc") {
+                    return (b.daysLapsed ?? -9999) - (a.daysLapsed ?? -9999);
+                }
+                if (appState.cocSortBy === "comp-desc") {
+                    return (b.completionDate ? b.completionDate.getTime() : 0) - (a.completionDate ? a.completionDate.getTime() : 0);
+                }
+                return a.contractId.localeCompare(b.contractId);
+            });
+
+            document.getElementById('coc-results-count').innerText = `${data.length} Completed Project${data.length === 1 ? '' : 's'} Waiting for COC`;
+
+            const listEl = document.getElementById('coc-task-list');
+            if (data.length === 0) {
+                listEl.innerHTML = `
+                    <div class="col-span-full bg-white rounded-2xl border border-slate-200/80 p-12 text-center text-slate-400">
+                        <i class="fa-solid fa-circle-check text-4xl mb-3 block text-emerald-400"></i>
+                        <p class="font-bold text-sm">All completed projects in this view already have a COC!</p>
+                    </div>`;
+                return;
+            }
+
+            listEl.innerHTML = data.map(p => {
+                const hasLapsed = p.daysLapsed !== null && p.daysLapsed !== undefined;
+                const isOverdueCoc = hasLapsed && p.daysLapsed > 30;
+                const lapsedBadge = hasLapsed
+                    ? `<span class="text-[11px] font-extrabold px-2.5 py-1 rounded-full ${isOverdueCoc ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700'}">${p.daysLapsed} Days Lapsed</span>`
+                    : `<span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-500">No Comp. Date</span>`;
+
+                return `
+                    <div onclick="openProjectModal('${escapeHtml(p.contractId)}')" class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm hover:shadow-md hover:border-amber-300 transition-all cursor-pointer flex flex-col justify-between border-status-coc">
+                        <div>
+                            <div class="flex items-start justify-between gap-2 mb-2">
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    <h4 class="font-black text-slate-900 text-base tracking-tight">${escapeHtml(p.contractId)}</h4>
+                                    ${renderRoleBadge(p.userRole)}
+                                    <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">${escapeHtml(p.fund)}</span>
+                                </div>
+                                ${lapsedBadge}
+                            </div>
+                            <p class="text-xs text-slate-600 font-medium line-clamp-2 leading-relaxed mb-3">${escapeHtml(p.projectName)}</p>
+                        </div>
+
+                        <div class="pt-2.5 border-t border-slate-100 space-y-1">
+                            <div class="flex items-center justify-between text-xs">
+                                <span class="font-bold text-slate-500"><i class="fa-regular fa-flag mr-1 text-amber-500"></i>Completed: ${formatDateDisplay(p.completionDate)}</span>
+                                <span class="font-bold text-slate-400">COC: Pending</span>
+                            </div>
+                            <div class="flex items-center justify-between text-[11px] text-slate-400 font-semibold pt-0.5">
+                                <span class="truncate"><i class="fa-solid fa-helmet-safety mr-1"></i>${escapeHtml(p.pe)}</span>
+                                <span class="truncate max-w-[140px]">${escapeHtml(p.contractor)}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // ====================================================================
+        // RENDER: TAB 4 - SUMMARY & TEAM
+        // ====================================================================
+        function renderSummary() {
+            const years = Array.from(new Set([
+                ...Object.keys(appState.cocSummaryByYear),
+                ...Object.keys(appState.cfaSummaryByYear)
+            ])).sort((a, b) => b - a);
+
+            // COC Summary Table
+            let cocRows = "";
+            let tTotal = 0, tComp = 0, tWithCoc = 0, tWoCoc = 0;
+            years.forEach(y => {
+                const s = appState.cocSummaryByYear[y] || { total: 0, completed: 0, withCoc: 0, woCoc: 0 };
+                tTotal += s.total; tComp += s.completed; tWithCoc += s.withCoc; tWoCoc += s.woCoc;
+                cocRows += `
+                    <tr class="hover:bg-slate-50">
+                        <td class="py-2.5 px-3 text-left font-black text-slate-800">CY ${y}</td>
+                        <td class="py-2.5 px-2">${s.total}</td>
+                        <td class="py-2.5 px-2">${s.completed}</td>
+                        <td class="py-2.5 px-2 text-emerald-600">${s.withCoc}</td>
+                        <td class="py-2.5 px-2 text-rose-600">${s.woCoc}</td>
+                    </tr>`;
+            });
+            cocRows += `
+                <tr class="bg-amber-50 font-black text-slate-900 border-t-2 border-amber-200">
+                    <td class="py-2.5 px-3 text-left">TOTAL</td>
+                    <td class="py-2.5 px-2">${tTotal}</td>
+                    <td class="py-2.5 px-2">${tComp}</td>
+                    <td class="py-2.5 px-2 text-emerald-700">${tWithCoc}</td>
+                    <td class="py-2.5 px-2 text-rose-700">${tWoCoc}</td>
+                </tr>`;
+            document.getElementById('summary-coc-tbody').innerHTML = cocRows;
+
+            // CFA Summary Table
+            let cfaRows = "";
+            let cTotal = 0, cCoc = 0, cWith = 0, cWo = 0;
+            years.forEach(y => {
+                const s = appState.cfaSummaryByYear[y] || { total: 0, coc: 0, withCfa: 0, woCfa: 0 };
+                cTotal += s.total; cCoc += s.coc; cWith += s.withCfa; cWo += s.woCfa;
+                cfaRows += `
+                    <tr class="hover:bg-slate-50">
+                        <td class="py-2.5 px-3 text-left font-black text-slate-800">CY ${y}</td>
+                        <td class="py-2.5 px-2">${s.total}</td>
+                        <td class="py-2.5 px-2">${s.coc}</td>
+                        <td class="py-2.5 px-2 text-emerald-600">${s.withCfa}</td>
+                        <td class="py-2.5 px-2 text-rose-600">${s.woCfa}</td>
+                    </tr>`;
+            });
+            cfaRows += `
+                <tr class="bg-blue-50 font-black text-slate-900 border-t-2 border-blue-200">
+                    <td class="py-2.5 px-3 text-left">TOTAL</td>
+                    <td class="py-2.5 px-2">${cTotal}</td>
+                    <td class="py-2.5 px-2">${cCoc}</td>
+                    <td class="py-2.5 px-2 text-emerald-700">${cWith}</td>
+                    <td class="py-2.5 px-2 text-rose-700">${cWo}</td>
+                </tr>`;
+            document.getElementById('summary-cfa-tbody').innerHTML = cfaRows;
+
+            // Team / Role Breakdown
+            const breakdownMap = {};
+            if (appState.isAdmin) {
+                document.getElementById('team-breakdown-title').innerText = "Project Engineers (PE) Breakdown";
+                document.getElementById('team-breakdown-sub').innerText = "Tap any engineer to filter their CFA tasks";
+                appState.cfaProjects.forEach(p => {
+                    const k = p.pe || "Unassigned";
+                    if (!breakdownMap[k]) breakdownMap[k] = { label: k, total: 0, withCa: 0, overdue: 0, waitingCoc: 0 };
+                    breakdownMap[k].total++;
+                    if (p.caDate) breakdownMap[k].withCa++;
+                    if (p.status === "Pending") breakdownMap[k].overdue++;
+                });
+                appState.cocWaitingProjects.forEach(p => {
+                    const k = p.pe || "Unassigned";
+                    if (!breakdownMap[k]) breakdownMap[k] = { label: k, total: 0, withCa: 0, overdue: 0, waitingCoc: 0 };
+                    breakdownMap[k].waitingCoc++;
+                });
+            } else {
+                document.getElementById('team-breakdown-title').innerText = "Breakdown by Your Assigned Role";
+                document.getElementById('team-breakdown-sub').innerText = "Projects grouped by PE, PI, RE, or QE assignment";
+                appState.cfaProjects.forEach(p => {
+                    const k = p.userRole || "Assigned";
+                    if (!breakdownMap[k]) breakdownMap[k] = { label: `Role: ${k}`, total: 0, withCa: 0, overdue: 0, waitingCoc: 0 };
+                    breakdownMap[k].total++;
+                    if (p.caDate) breakdownMap[k].withCa++;
+                    if (p.status === "Pending") breakdownMap[k].overdue++;
+                });
+                appState.cocWaitingProjects.forEach(p => {
+                    const k = p.userRole || "Assigned";
+                    if (!breakdownMap[k]) breakdownMap[k] = { label: `Role: ${k}`, total: 0, withCa: 0, overdue: 0, waitingCoc: 0 };
+                    breakdownMap[k].waitingCoc++;
+                });
+            }
+
+            const entries = Object.values(breakdownMap).sort((a, b) => b.total - a.total);
+            const gridEl = document.getElementById('team-breakdown-grid');
+
+            if (entries.length === 0) {
+                gridEl.innerHTML = `<p class="text-sm text-slate-400 col-span-full text-center py-6">No breakdown data available.</p>`;
+                return;
+            }
+
+            gridEl.innerHTML = entries.map(item => {
+                const pct = item.total > 0 ? Math.round((item.withCa / item.total) * 100) : 0;
+                const clickAttr = appState.isAdmin ? `onclick="filterCfaByPe('${escapeHtml(item.label)}')"` : "";
+                return `
+                    <div ${clickAttr} class="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 hover:bg-white hover:border-blue-300 transition-all ${appState.isAdmin ? 'cursor-pointer' : ''}">
+                        <div class="flex items-center justify-between mb-2">
+                            <h4 class="font-extrabold text-slate-800 text-sm truncate pr-2">${escapeHtml(item.label)}</h4>
+                            <span class="text-xs font-black text-blue-600">${pct}% CA</span>
+                        </div>
+                        <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden mb-3">
+                            <div class="bg-emerald-500 h-full rounded-full" style="width: ${pct}%"></div>
+                        </div>
+                        <div class="flex items-center justify-between text-[11px] font-bold text-slate-500">
+                            <span>${item.withCa}/${item.total} w/ CA</span>
+                            <span class="${item.overdue > 0 ? 'text-rose-600' : 'text-slate-400'}">${item.overdue} overdue</span>
+                            <span class="${item.waitingCoc > 0 ? 'text-amber-600' : 'text-slate-400'}">${item.waitingCoc} w/o COC</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function filterCfaByPe(peName) {
+            appState.cfaFilterStatus = "ALL";
+            appState.cfaPunchlistOnly = false;
+            appState.cfaSearchQuery = peName;
+            document.getElementById('cfa-search-input').value = peName;
+            switchTab('cfa');
+        }
+
+        // ====================================================================
+        // PROJECT DETAIL MODAL
+        // ====================================================================
+        function openProjectModal(contractId) {
+            const p = appState.projectsById[contractId];
+            if (!p) return;
+
+            document.getElementById('modal-contract-id').innerText = p.contractId;
+            document.getElementById('modal-fund-badge').innerText = p.fund || "GAA";
+            document.getElementById('modal-year-badge').innerText = p.year && p.year !== "—" ? `CY ${p.year}` : "CY —";
+
+            const cfaMatch = appState.cfaProjects.find(x => x.contractId === contractId);
+            const cocMatch = appState.cocWaitingProjects.find(x => x.contractId === contractId);
+
+            let headerGrad = "from-blue-600 to-indigo-600";
+            let subtitle = "Project Details";
+
+            if (cfaMatch) {
+                subtitle = `CFA Status: ${cfaMatch.status} (${cfaMatch.statusText})`;
+                if (cfaMatch.status === "Completed") headerGrad = "from-emerald-600 to-teal-600";
+                else if (cfaMatch.status === "Pending") headerGrad = "from-rose-600 to-orange-600";
+            } else if (cocMatch) {
+                headerGrad = "from-amber-500 to-orange-600";
+                subtitle = cocMatch.daysLapsed !== null
+                    ? `Waiting for COC (${cocMatch.daysLapsed} Days Lapsed)`
+                    : "Completed — Waiting for COC";
+            }
+
+            document.getElementById('modal-header-bg').className = `px-6 py-4 bg-gradient-to-r ${headerGrad} text-white flex items-start justify-between gap-3 shrink-0`;
+            document.getElementById('modal-status-subtitle').innerText = subtitle;
+
+            document.getElementById('modal-project-name').innerText = p.projectName || "—";
+            document.getElementById('modal-contractor').innerText = p.contractor || "—";
+            document.getElementById('modal-location').innerText = p.location || "—";
+            document.getElementById('modal-amount').innerText = formatCurrency(p.contractAmount);
+            document.getElementById('modal-pdo-status').innerText = p.pdoStatus || "—";
+
+            document.getElementById('modal-ntp').innerText = p.ntp || "—";
+            document.getElementById('modal-expiry').innerText = p.expiry || "—";
+            document.getElementById('modal-completion').innerText = formatDateDisplay(p.completionDate);
+            document.getElementById('modal-coc').innerText = formatDateDisplay(p.cocDate);
+            document.getElementById('modal-ca').innerText = formatDateDisplay(p.caDate);
+
+            const punchEl = document.getElementById('modal-punchlist');
+            const punchBox = document.getElementById('modal-punchlist-box');
+            punchEl.innerText = p.punchlist || "—";
+            if (p.punchlist === "Yes") {
+                punchBox.className = "p-2.5 rounded-xl border border-rose-300 bg-rose-50";
+                punchEl.className = "text-xs font-black text-rose-700 mt-0.5";
+            } else {
+                punchBox.className = "p-2.5 rounded-xl border border-slate-200 bg-white";
+                punchEl.className = "text-xs font-black text-slate-800 mt-0.5";
+            }
+
+            document.getElementById('modal-pe').innerText = p.pe || "—";
+            document.getElementById('modal-pi').innerText = p.pi || "—";
+            document.getElementById('modal-re').innerText = p.re || "—";
+            document.getElementById('modal-qe').innerText = p.qe || "—";
+
+            document.getElementById('project-modal').classList.remove('hidden');
+        }
+
+        function closeProjectModal() {
+            document.getElementById('project-modal').classList.add('hidden');
+        }
     </script>
 </body>
 </html>
